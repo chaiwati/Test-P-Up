@@ -1,0 +1,2893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project One-Page Summary Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas for 1-Click High-Res PNG Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- Google Fonts: Inter & Carlito (metric-compatible with Calibri) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --maroon: #6A0D25;
+      --maroon-dark: #52081B;
+      --cream: #F2ECE1;
+      --cream-alt: #EAE2D3;
+      --green-status: #00B050;
+      --red-future: #FF1E1E;
+      --chart-bg: #1D1D1D;
+    }
+
+    body {
+      font-family: 'Carlito', 'Calibri', 'Segoe UI', 'Inter', sans-serif;
+      background-color: #1e293b;
+      margin: 0;
+      padding: 0;
+      color: #111827;
+    }
+
+    /* Slide Canvas Exact 16:9 Widescreen Proportions */
+    #slide-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    #slide-canvas {
+      width: 1280px;
+      min-width: 1280px;
+      height: 720px;
+      background-color: #FFFFFF;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      user-select: none;
+    }
+
+    /* Editable Hover Zone Highlights (Matching the Red Dotted Line / Yellow Callout Concept) */
+    .editable-zone {
+      position: relative;
+      cursor: pointer;
+      transition: box-shadow 0.15s ease, outline 0.15s ease;
+    }
+
+    .edit-hints-active .editable-zone {
+      outline: 2px dashed rgba(239, 68, 68, 0.72);
+      outline-offset: -2px;
+    }
+
+    .editable-zone:hover {
+      outline: 2.5px dashed #EF4444 !important;
+      outline-offset: -2px;
+      box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0.35);
+    }
+
+    .edit-badge {
+      display: none;
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: #FEF08A;
+      color: #991B1B;
+      border: 1.5px dashed #DC2626;
+      font-family: 'Inter', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 4px;
+      z-index: 30;
+      pointer-events: none;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .edit-hints-active .editable-zone .edit-badge,
+    .editable-zone:hover .edit-badge {
+      display: inline-block;
+    }
+
+    /* Hide all edit indicators during export or print */
+    .exporting-mode .editable-zone {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    .exporting-mode .edit-badge {
+      display: none !important;
+    }
+
+    /* Interactive Photo Pan/Frame Box inside Modal */
+    .photo-pan-viewport {
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    .photo-pan-viewport:active {
+      cursor: grabbing;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+      }
+      #top-toolbar, #modal-backdrop {
+        display: none !important;
+      }
+      #slide-wrapper {
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      #slide-canvas {
+        box-shadow: none !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        min-width: unset !important;
+      }
+      .editable-zone {
+        outline: none !important;
+        box-shadow: none !important;
+      }
+      .edit-badge {
+        display: none !important;
+      }
+    }
+
+    /* Custom Scrollbar for Modals */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+  </style>
+</head>
+<body class="edit-hints-active">
+
+  <!-- TOP ACTION TOOLBAR (Outside Slide Area) -->
+  <header id="top-toolbar" class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-700 text-white px-4 py-2.5 shadow-lg">
+    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Brand & Project Selector -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-2 bg-[#6A0D25] px-3 py-1.5 rounded-lg border border-rose-800/60">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span class="font-bold text-sm tracking-wide">ONE-PAGE SUMMARY</span>
+        </div>
+
+        <!-- View Switcher: Single Slide vs All Projects Summary -->
+        <div class="flex items-center bg-slate-800 p-0.5 rounded-lg border border-slate-700">
+          <button id="btn-view-slide" onclick="switchView('slide')" class="px-2.5 py-1 text-xs font-bold rounded-md bg-[#6A0D25] text-white shadow transition">
+            1-Page Slide
+          </button>
+          <button id="btn-view-summary" onclick="switchView('summary')" class="px-2.5 py-1 text-xs font-bold rounded-md text-slate-300 hover:text-white transition flex items-center gap-1">
+            <span>All Projects Summary</span>
+            <span id="summary-proj-count" class="bg-slate-700 text-amber-300 text-[10px] px-1.5 py-0.2 rounded-full">1</span>
+          </button>
+        </div>
+
+        <!-- Project Switcher Dropdown -->
+        <div id="project-selector-wrap" class="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700">
+          <label for="project-selector" class="text-xs text-slate-400 font-medium">Project:</label>
+          <select id="project-selector" class="bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer pr-2 max-w-[230px] truncate"></select>
+        </div>
+
+        <button onclick="createNewProject()" title="Create or Duplicate Project" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg transition flex items-center gap-1">
+          <span>+ New / Clone</span>
+        </button>
+
+        <button onclick="deleteCurrentProject()" id="btn-delete-project" title="Delete Current Project" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-rose-900/70 text-rose-300 border border-slate-700 rounded-lg transition hidden">
+          Delete
+        </button>
+      </div>
+
+      <!-- Center: Edit Mode Toggle -->
+      <div class="flex items-center gap-2">
+        <button id="btn-toggle-hints" onclick="toggleEditHints()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border transition flex items-center gap-1.5 bg-amber-400/20 text-amber-300 border-amber-400/50">
+          <span id="hint-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="hint-label">Edit Guides: ON</span>
+        </button>
+        <span class="hidden xl:inline text-xs text-slate-400">Click any section on the slide to edit</span>
+      </div>
+
+      <!-- Right: Save, Backup & Export -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="exportJSON()" class="px-2.5 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg transition" title="Export backup JSON">
+          Backup JSON
+        </button>
+        <label class="px-2.5 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg transition cursor-pointer" title="Import JSON">
+          Restore
+          <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importJSON(event)" />
+        </label>
+        <button onclick="resetToDefault()" class="px-2.5 py-1.5 text-xs font-medium bg-slate-800 hover:bg-amber-900/50 text-amber-200 border border-slate-600 rounded-lg transition" title="Reset to TPT: Substation 115kV Default">
+          Reset Default
+        </button>
+        <button id="btn-copy-jpeg" onclick="copyAsJPEG()" class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow transition flex items-center gap-1.5" title="Copy Slide as JPEG to Clipboard">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+          Copy as JPEG
+        </button>
+        <button id="btn-copy-summary-jpeg" onclick="copySummaryTableAsJPEG()" class="hidden px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow transition flex items-center gap-1.5" title="Copy All Projects Summary Table as JPEG">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+          Copy Summary JPEG
+        </button>
+        <button onclick="window.print()" class="px-3 py-1.5 text-xs font-bold bg-[#6A0D25] hover:bg-[#881331] text-white border border-rose-500/40 rounded-lg shadow transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          Print / PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white border border-slate-700 px-4 py-2.5 rounded-xl shadow-2xl text-sm font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-msg">Saved!</span>
+  </div>
+
+  <!-- ALL PROJECTS SUMMARY VIEW (Aggregated Multi-Project Table) -->
+  <section id="all-projects-wrapper" class="hidden w-full max-w-[1400px] mx-auto p-4 md:p-6">
+    <div id="summary-table-card" class="bg-white rounded-xl shadow-2xl overflow-hidden border border-slate-300">
+      <!-- Top Summary Header Bar -->
+      <div class="bg-[#6A0D25] text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-bold text-lg tracking-wide">Portfolio Overview — All Projects Summary</h2>
+          <p class="text-xs text-rose-100/90">Auto-synced live from each project's One-Page Summary Dashboard • Click any project name to open its slide</p>
+        </div>
+        <button onclick="createNewProject()" class="px-3 py-1.5 bg-white text-[#6A0D25] hover:bg-rose-50 font-bold text-xs rounded-lg shadow transition">
+          + Add New Project
+        </button>
+      </div>
+      <!-- Responsive Table Container matching the Platform Maroon & Cream Tone -->
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left" style="min-width: 1120px;">
+          <thead>
+            <tr class="bg-[#6A0D25] text-white text-[15px] font-bold">
+              <th class="py-3 px-4 border-r border-white/40 w-[15%]">Project</th>
+              <th class="py-3 px-4 border-r border-white/40 w-[13%]">Budget</th>
+              <th class="py-3 px-4 border-r border-white/40 w-[15%]">Status</th>
+              <th class="py-3 px-4 border-r border-white/40 w-[16%]">Stage Progress</th>
+              <th class="py-3 px-4 border-r border-white/40 w-[11%]">Next spending</th>
+              <th class="py-3 px-4 border-r border-white/40 w-[13%]">Issue</th>
+              <th class="py-3 px-4 border-r border-white/40 w-[11%]">Finished Plan</th>
+              <th class="py-3 px-4 w-[14%]">Note</th>
+            </tr>
+          </thead>
+          <tbody id="render-all-projects-tbody" class="text-[15px] text-black divide-y divide-white">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN 16:9 SLIDE CANVAS -->
+  <main id="slide-wrapper">
+    <div id="slide-canvas">
+
+      <!-- 1. TOP BANNER (#6A0D25) -->
+      <div class="w-full bg-[#6A0D25] px-6 pt-2.5 pb-3 flex items-center justify-between shrink-0" style="height: 146px;">
+        <!-- Left: Project Name & Objective Box (Slide 2 Edit Area) -->
+        <div onclick="openHeaderModal()" class="editable-zone flex-1 mr-6 flex flex-col justify-between h-full py-0.5 pr-2">
+          <span class="edit-badge">Click to edit Project Name &amp; Objective</span>
+          <h1 id="render-project-title" class="text-white font-bold text-[31px] leading-tight tracking-tight truncate">
+            TPT: Substation 115kV
+          </h1>
+          <div class="bg-[#F2ECE1] px-3.5 py-2" style="width: 825px; height: 82px;">
+            <div class="font-bold text-[18px] text-black leading-tight mb-0.5">Objective:</div>
+            <ul id="render-objectives" class="list-disc pl-6 text-[14.5px] text-black leading-[1.28] space-y-0.5 overflow-hidden">
+              <li>Improve the stability of the electricity source by upgrading the high voltage system from 22kV to 115kV and reduce the electricity cost 5%</li>
+            </ul>
+          </div>
+        </div>
+        <!-- Right: Editable Logo (Preserves #6A0D25 Maroon Header Background) -->
+        <div onclick="openLogoModal()" class="editable-zone shrink-0 flex items-center justify-center p-1 bg-transparent" style="width: 280px; height: 126px;">
+          <span class="edit-badge">Click to edit Logo</span>
+          <div id="render-logo-container" class="w-full h-full flex items-center justify-center bg-transparent">
+            <!-- Official Tyson Foods Scalloped Oval Badge -->
+            <svg viewBox="0 0 420 190" class="w-full h-full overflow-visible">
+              <defs>
+                <!-- Outer Oval Ring -->
+                <ellipse id="tyson-outer-oval" cx="204" cy="95" rx="176" ry="88" />
+                <!-- Scalloped Inner Red Cloud Shape -->
+                <path id="tyson-scallop-inner" d="
+                  M 204,22
+                  C 214,22 220,26 229,26 C 238,26 244,30 253,31 C 262,32 268,36 277,38
+                  C 286,40 291,45 299,48 C 307,51 311,57 318,61 C 325,65 328,71 332,76
+                  C 336,81 337,88 337,95 C 337,102 336,109 332,114 C 328,119 325,125 318,129
+                  C 311,133 307,139 299,142 C 291,145 286,150 277,152 C 268,154 262,158 253,159
+                  C 244,160 238,164 229,164 C 220,164 214,168 204,168 C 194,168 188,164 179,164
+                  C 170,164 164,160 155,159 C 146,158 140,154 131,152 C 122,150 117,145 109,142
+                  C 101,139 97,133 90,129 C 83,125 80,119 76,114 C 72,109 71,102 71,95
+                  C 71,88 72,81 76,76 C 80,71 83,65 90,61 C 97,57 101,51 109,48
+                  C 117,45 122,40 131,38 C 140,36 146,32 155,31 C 164,30 170,26 179,26
+                  C 188,26 194,22 204,22 Z" />
+              </defs>
+              <!-- Solid Red Outer Oval -->
+              <use href="#tyson-outer-oval" fill="#E31837" />
+              <!-- Golden Yellow Oval Band -->
+              <ellipse cx="204" cy="95" rx="167" ry="79" fill="#FFD644" />
+              <!-- Scalloped Red Inner Field -->
+              <use href="#tyson-scallop-inner" fill="#E31837" stroke="#E31837" stroke-width="5" stroke-linejoin="round" />
+              <!-- Bold Red Stroke Behind Wordmark Extending Across Oval -->
+              <text x="204" y="114" text-anchor="middle" fill="#E31837" stroke="#E31837" stroke-width="14" stroke-linejoin="round" font-family="'Playfair Display', Georgia, 'Times New Roman', serif" font-weight="900" font-size="64" letter-spacing="-1.2">Tyson Foods</text>
+              <!-- Crisp White Serif Wordmark -->
+              <text x="204" y="114" text-anchor="middle" fill="#FFFFFF" font-family="'Playfair Display', Georgia, 'Times New Roman', serif" font-weight="900" font-size="64" letter-spacing="-1.2">Tyson Foods</text>
+              <!-- TM Mark -->
+              <text x="392" y="84" fill="#E31837" font-family="Arial, sans-serif" font-size="12" font-weight="bold">TM</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MAIN WHITE BODY CONTENT AREA -->
+      <div class="flex-1 bg-white px-6 pt-3 pb-3 flex gap-4 overflow-hidden">
+
+        <!-- LEFT + CENTER COLUMNS CONTAINER (Width ~ 66.5%) -->
+        <div class="flex flex-col justify-between gap-2.5" style="width: 825px;">
+
+          <!-- TOP ROW: Photo Collage (Left) + Engineering Flowchart (Center) -->
+          <div class="flex gap-3" style="height: 222px;">
+
+            <!-- Photo Collage Window (Slide 3 Edit Area) -->
+            <div onclick="openPhotosModal()" class="editable-zone bg-white border border-gray-200 overflow-hidden" style="width: 468px; height: 222px;">
+              <span class="edit-badge">Click to add/fit pictures</span>
+              <div id="render-photo-collage" class="w-full h-full"></div>
+            </div>
+
+            <!-- Flowchart / Engineering Diagram Window (Slide 3 Edit Area) -->
+            <div onclick="openFlowchartModal()" class="editable-zone flex-1 bg-white border border-gray-200 flex items-center justify-center overflow-hidden p-1" style="height: 222px;">
+              <span class="edit-badge">Click to edit diagram</span>
+              <div id="render-flowchart" class="w-full h-full flex items-center justify-center"></div>
+            </div>
+
+          </div>
+
+          <!-- MIDDLE ROW: Upcoming Major Activities + Issues (Slide 4 Edit Areas) -->
+          <div class="grid grid-cols-2 gap-3" style="height: 126px;">
+
+            <!-- Upcoming Major Activities -->
+            <div onclick="openListModal('upcoming')" class="editable-zone flex flex-col border border-black bg-[#F2ECE1] overflow-hidden">
+              <span class="edit-badge">Click to edit</span>
+              <div class="bg-[#6A0D25] text-white font-bold text-[15px] text-center py-1 tracking-wide shrink-0">
+                Upcoming Major Activities
+              </div>
+              <div id="render-upcoming" class="p-2 text-[13px] text-black leading-snug overflow-y-auto flex-1 space-y-1"></div>
+            </div>
+
+            <!-- Issues -->
+            <div onclick="openListModal('issues')" class="editable-zone flex flex-col border border-black bg-[#F2ECE1] overflow-hidden">
+              <span class="edit-badge">Click to edit</span>
+              <div class="bg-[#6A0D25] text-white font-bold text-[15px] text-center py-1 tracking-wide shrink-0">
+                Issues
+              </div>
+              <div id="render-issues" class="p-2 text-[13px] text-black leading-snug overflow-y-auto flex-1 space-y-1"></div>
+            </div>
+
+          </div>
+
+          <!-- BOTTOM ROW: Previous Tasks + Cost Chart -->
+          <div class="grid grid-cols-2 gap-3" style="height: 176px;">
+
+            <!-- Previous Tasks (Slide 4 Edit Area) -->
+            <div onclick="openListModal('previous')" class="editable-zone flex flex-col border border-black bg-[#F2ECE1] overflow-hidden">
+              <span class="edit-badge">Click to edit</span>
+              <div class="bg-[#6A0D25] text-white font-bold text-[15px] text-center py-1 tracking-wide shrink-0">
+                Previous tasks
+              </div>
+              <div id="render-previous" class="px-2 py-1 text-[12px] text-black leading-[1.28] overflow-y-auto flex-1 space-y-0.5"></div>
+            </div>
+
+            <!-- Cost Chart Card (Slide 5 Edit Area) -->
+            <div onclick="openCostModal()" class="editable-zone flex flex-col border border-black bg-[#F2ECE1] overflow-hidden">
+              <span class="edit-badge">Click to edit Budget & Monthly Spending</span>
+              <div class="bg-[#6A0D25] text-white font-bold text-[15px] text-center py-1 tracking-wide shrink-0">
+                Cost
+              </div>
+              <div class="p-1.5 flex-1 flex items-center justify-center overflow-hidden">
+                <div id="render-cost-chart" class="w-full h-full bg-[#222222] relative flex flex-col justify-between px-2 pt-1.5 pb-1">
+                  <!-- Rendered dynamically via JS -->
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN: Stage Gate Progression + Safety (Width ~ 390px) -->
+        <div class="flex-1 flex flex-col justify-between gap-2.5">
+
+          <!-- Stage Gate Progression Table (Slide 6 Edit Area) -->
+          <div onclick="openStageGateModal()" class="editable-zone flex flex-col bg-white overflow-hidden" style="height: 360px;">
+            <span class="edit-badge">Click to edit Plan & % Progress</span>
+            <!-- Main Header -->
+            <div class="bg-[#6A0D25] text-white font-bold text-[14.5px] text-center py-1.5 border-b border-white/40 shrink-0">
+              Stage gate Progression
+            </div>
+            <!-- Table Column Headers -->
+            <div class="grid bg-[#6A0D25] text-white font-bold text-[13px] text-center py-1.5 shrink-0" style="grid-template-columns: 112px 136px 66px 81px;">
+              <div class="border-r border-white/40">Stage gate</div>
+              <div class="border-r border-white/40">Plan</div>
+              <div class="border-r border-white/40">Progress</div>
+              <div>Actual status</div>
+            </div>
+            <!-- Rows Container -->
+            <div id="render-stage-gates" class="flex-1 flex flex-col divide-y divide-white overflow-y-auto">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Safety Card (Slide 4 Edit Area) -->
+          <div onclick="openSafetyModal()" class="editable-zone flex flex-col border border-black bg-[#F2ECE1] overflow-hidden" style="height: 176px;">
+            <span class="edit-badge">Click to edit Safety</span>
+            <div class="bg-[#6A0D25] text-white font-bold text-[15px] text-center py-1 tracking-wide shrink-0">
+              Safety
+            </div>
+            <div id="render-safety" class="flex-1 grid grid-rows-4 divide-y divide-black text-[13.5px] text-black">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- UNIVERSAL MODAL BACKDROP -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event)">
+    <div id="modal-card" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Modal Header -->
+      <div class="bg-[#6A0D25] text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <h2 id="modal-title" class="font-bold text-lg tracking-wide">Edit Section</h2>
+        <button onclick="closeModal()" class="text-white/80 hover:text-white text-2xl leading-none font-bold px-2">&times;</button>
+      </div>
+      <!-- Modal Body -->
+      <div id="modal-body" class="p-5 overflow-y-auto flex-1 space-y-4 text-sm text-slate-800"></div>
+      <!-- Modal Footer -->
+      <div id="modal-footer" class="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-end gap-2.5 shrink-0"></div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. DEFAULT DATA MODEL (100% Matching Slide 1: TPT: Substation 115kV)
+     *************************************************************************/
+    const DEFAULT_STAGE_GATES = [
+      { name: "Stage Data", plan: "Sep’22-Oct’22", progress: 100 },
+      { name: "Stage TOR", plan: "Nov’22-Jan’23", progress: 100 },
+      { name: "Stage CIR", plan: "Jan’23-Feb’24", progress: 100 },
+      { name: "Stage EPR", plan: "Mar’24-Apr’24", progress: 100 },
+      { name: "Stage Bidding", plan: "10-30Apr’24", progress: 100 },
+      { name: "Stage Contract", plan: "May’24-Jun’24", progress: 100 },
+      { name: "Stage Order&Fab", plan: "01 July’24-27 Mar’25", progress: 100 },
+      { name: "Stage Permission", plan: "01 July’24- 01 Nov’25", progress: 100 },
+      { name: "Stage Installation", plan: "29 Oct’24-30 Apr’25", progress: 100 },
+      { name: "Stage Commission", plan: "21 Apr-31 Oct‘25", progress: 100 }
+    ];
+
+    const DEFAULT_COST_MONTHS = [
+      { label: "May", amount: 12552911, status: "past" },
+      { label: "Jun", amount: 0, status: "past" },
+      { label: "Jul", amount: 0, status: "past" },
+      { label: "Aug", amount: 0, status: "past" },
+      { label: "Sep", amount: 10088575, status: "past" },
+      { label: "Oct", amount: 26375, status: "past" },
+      { label: "Nov", amount: 184300, status: "past" },
+      { label: "Dec", amount: 27127000, status: "past" },
+      { label: "Jan", amount: 530000, status: "past" },
+      { label: "Feb", amount: 26937000, status: "past" },
+      { label: "Mar", amount: 17958000, status: "past" },
+      { label: "Apr", amount: 0, status: "past" },
+      { label: "May", amount: 13840025, status: "past" },
+      { label: "Jun", amount: 0, status: "past" },
+      { label: "Jul", amount: 0, status: "past" },
+      { label: "Aug", amount: 2952577.64, status: "past" },
+      { label: "Sep", amount: 15974887.32, status: "past" }
+    ];
+
+    function createDefaultProject(id = "default-tpt-115kv", title = "TPT: Substation 115kV") {
+      return {
+        id,
+        title,
+        objectives: [
+          "Improve the stability of the electricity source by upgrading the high voltage system from 22kV to 115kV and reduce the electricity cost 5%"
+        ],
+        logoUrl: "", // Empty uses built-in crisp Tyson Foods SVG
+        photos: [], // Empty uses built-in realistic 5-photo substation collage
+        flowchartUrl: "", // Empty uses built-in SVG Power Outage flowchart
+        upcoming: [
+          "Waiting PO: Additional concrete road in front of Substation",
+          "Waiting Quotation: Additional network backyard"
+        ],
+        issues: [],
+        previous: [
+          "31,1 New year improve the protection equipment of 22kV",
+          "Commissioning 01.10.25",
+          "FAT all passed, TR-115/22kV, 20/25 MVA, Tirathai",
+          "Got Aor.1",
+          "Final option 115kV transmission line on 22 Aug‘24.",
+          "PEA process +50cm Land leveling and piling work.",
+          "Site survey internal & external transmission line",
+          "Finished contract PEA with Tyson"
+        ],
+        cost: {
+          budget: 125529115,
+          yMax: 150000000,
+          months: JSON.parse(JSON.stringify(DEFAULT_COST_MONTHS))
+        },
+        stageGates: JSON.parse(JSON.stringify(DEFAULT_STAGE_GATES)),
+        safety: [
+          { label: "Actual working time onsite", value: "30,129" },
+          { label: "SIF", value: "0" },
+          { label: "RI", value: "0" },
+          { label: "First Aid", value: "0" }
+        ],
+        summaryNote: ""
+      };
+    }
+
+    /*************************************************************************
+     * 2. STATE MANAGEMENT & LOCALSTORAGE PERSISTENCE
+     *************************************************************************/
+    const STORAGE_KEY = "one_page_summary_projects_v1";
+    const ACTIVE_ID_KEY = "one_page_summary_active_id_v1";
+
+    let projects = [];
+    let activeProjectId = "";
+    let currentViewMode = "slide"; // 'slide' | 'summary'
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            projects = parsed;
+          }
+        }
+      } catch (e) {
+        console.warn("Could not read localStorage:", e);
+      }
+
+      if (projects.length === 0) {
+        projects = [createDefaultProject()];
+      }
+
+      const savedActive = localStorage.getItem(ACTIVE_ID_KEY);
+      activeProjectId = projects.some(p => p.id === savedActive) ? savedActive : projects[0].id;
+    }
+
+    function renderProjectSelector() {
+      const sel = document.getElementById("project-selector");
+      const delBtn = document.getElementById("btn-delete-project");
+      if (!sel) return;
+
+      sel.innerHTML = projects
+        .map(p => `<option value="${escapeAttr(p.id)}" ${p.id === activeProjectId ? "selected" : ""}>${escapeHtml(p.title || "Untitled Project")}</option>`)
+        .join("");
+
+      sel.onchange = (e) => {
+        activeProjectId = e.target.value;
+        saveState("Switched project");
+        renderAll();
+      };
+
+      if (delBtn) {
+        if (projects.length > 1) {
+          delBtn.classList.remove("hidden");
+        } else {
+          delBtn.classList.add("hidden");
+        }
+      }
+    }
+
+    function saveState(showToastMsg = "Changes saved automatically") {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+        localStorage.setItem(ACTIVE_ID_KEY, activeProjectId);
+        if (showToastMsg) showToast(showToastMsg);
+      } catch (e) {
+        showToast("Storage full! Consider removing large images or exporting JSON.");
+      }
+    }
+
+    function getCurrentProject() {
+      return projects.find(p => p.id === activeProjectId) || projects[0];
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      const toastMsg = document.getElementById("toast-msg");
+      toastMsg.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 2400);
+    }
+
+    /*************************************************************************
+     * 3. RENDER FUNCTIONS FOR EVERY SLIDE ZONE
+     *************************************************************************/
+    function renderAll() {
+      const proj = getCurrentProject();
+      renderProjectSelector();
+
+      const countBadge = document.getElementById("summary-proj-count");
+      if (countBadge) countBadge.textContent = projects.length;
+
+      // 1. Header & Objectives
+      document.getElementById("render-project-title").textContent = proj.title || "Untitled Project";
+      const objEl = document.getElementById("render-objectives");
+      const objs = Array.isArray(proj.objectives) && proj.objectives.length > 0
+        ? proj.objectives
+        : ["Enter project objective"];
+      objEl.innerHTML = objs.map(line => `<li>${escapeHtml(line)}</li>`).join("");
+
+      // 2. Logo (Custom PNG/Image with transparent background over #6A0D25, or default Tyson Foods SVG)
+      const logoContainer = document.getElementById("render-logo-container");
+      if (proj.logoUrl) {
+        logoContainer.innerHTML = `<img src="${proj.logoUrl}" alt="Company Logo" class="max-w-full max-h-full object-contain bg-transparent" />`;
+      } else {
+        logoContainer.innerHTML = getDefaultTysonLogoSVG();
+      }
+
+      // 3. Photo Collage (Auto-fit window for 1 to N photos)
+      renderPhotoCollage(proj.photos);
+
+      // 4. Flowchart Diagram
+      renderFlowchart(proj.flowchartUrl);
+
+      // 5. Upcoming Major Activities
+      renderBulletList("render-upcoming", proj.upcoming, "No upcoming activities");
+
+      // 6. Issues
+      renderBulletList("render-issues", proj.issues, "");
+
+      // 7. Previous Tasks
+      renderBulletList("render-previous", proj.previous, "No previous tasks recorded");
+
+      // 8. Cost Chart
+      renderCostChart(proj.cost);
+
+      // 9. Stage Gate Progression
+      renderStageGates(proj.stageGates);
+
+      // 10. Safety
+      renderSafety(proj.safety);
+
+      // 11. All Projects Summary Table
+      renderAllProjectsSummary();
+    }
+
+    function switchView(mode) {
+      currentViewMode = mode;
+      const slideWrapper = document.getElementById("slide-wrapper");
+      const summaryWrapper = document.getElementById("all-projects-wrapper");
+      const btnSlide = document.getElementById("btn-view-slide");
+      const btnSummary = document.getElementById("btn-view-summary");
+      const btnCopySlide = document.getElementById("btn-copy-jpeg");
+      const btnCopySummary = document.getElementById("btn-copy-summary-jpeg");
+      const btnHints = document.getElementById("btn-toggle-hints");
+
+      if (mode === "summary") {
+        slideWrapper.classList.add("hidden");
+        summaryWrapper.classList.remove("hidden");
+        btnSummary.className = "px-2.5 py-1 text-xs font-bold rounded-md bg-[#6A0D25] text-white shadow transition flex items-center gap-1";
+        btnSlide.className = "px-2.5 py-1 text-xs font-bold rounded-md text-slate-300 hover:text-white transition";
+        btnCopySlide.classList.add("hidden");
+        btnCopySummary.classList.remove("hidden");
+        if (btnHints) btnHints.classList.add("hidden");
+        renderAllProjectsSummary();
+      } else {
+        summaryWrapper.classList.add("hidden");
+        slideWrapper.classList.remove("hidden");
+        btnSlide.className = "px-2.5 py-1 text-xs font-bold rounded-md bg-[#6A0D25] text-white shadow transition";
+        btnSummary.className = "px-2.5 py-1 text-xs font-bold rounded-md text-slate-300 hover:text-white transition flex items-center gap-1";
+        btnCopySummary.classList.add("hidden");
+        btnCopySlide.classList.remove("hidden");
+        if (btnHints) btnHints.classList.remove("hidden");
+      }
+    }
+
+    function openProjectFromSummary(projId) {
+      activeProjectId = projId;
+      saveState("Opened project slide");
+      renderAll();
+      switchView("slide");
+    }
+
+    function extractFirstMonthFromPlan(planStr) {
+      if (!planStr) return "";
+      const str = String(planStr).trim();
+      const firstPart = str.split(/[-–—]/)[0].trim();
+      const monthYearRegex = /([A-Za-z]{3,9})\s*[’'`]?\s*(\d{2,4})/;
+      const match = monthYearRegex.exec(firstPart);
+      if (match) {
+        const mShort = match[1].slice(0, 3);
+        const mCap = mShort.charAt(0).toUpperCase() + mShort.slice(1).toLowerCase();
+        const yr = match[2].slice(-2);
+        return `${mCap}’${yr}`;
+      }
+      // Fallback: if year is only on the second part (e.g., "21 Apr-31 Oct‘25")
+      const fullMatch = monthYearRegex.exec(str);
+      if (fullMatch) {
+        const mShort = fullMatch[1].slice(0, 3);
+        const mCap = mShort.charAt(0).toUpperCase() + mShort.slice(1).toLowerCase();
+        const yr = fullMatch[2].slice(-2);
+        return `${mCap}’${yr}`;
+      }
+      return firstPart;
+    }
+
+    function extractLastMonthFromPlan(planStr) {
+      if (!planStr) return "";
+      const str = String(planStr).trim();
+      // Matches patterns like "Sep’22-Oct’22", "01 July’24- 01 Nov’25", "21 Apr-31 Oct‘25"
+      const monthYearRegex = /([A-Za-z]{3,9})\s*[’'`]?\s*(\d{2,4})/g;
+      let match;
+      let lastFull = "";
+      while ((match = monthYearRegex.exec(str)) !== null) {
+        const mShort = match[1].slice(0, 3);
+        const mCap = mShort.charAt(0).toUpperCase() + mShort.slice(1).toLowerCase();
+        const yr = match[2].slice(-2);
+        lastFull = `${mCap}’${yr}`;
+      }
+      if (lastFull) return lastFull;
+      const parts = str.split(/[-–—]/);
+      return parts[parts.length - 1].trim();
+    }
+
+    function computeProjectSummaryRow(proj) {
+      const gates = Array.isArray(proj.stageGates) ? proj.stageGates : [];
+
+      // 1. Flight Status from "Stage CIR":
+      //    - 0% -> "Waiting for submit on" + First month
+      //    - >0% and <100% -> "In flight since" + First month
+      //    - 100% -> "Approved since" + Last month
+      const cirGate = gates.find(g => /cir/i.test(g.name || "")) || gates[0] || null;
+      let flightStatusHTML = `<span class="text-slate-400">-</span>`;
+      if (cirGate) {
+        const cirProg = Math.max(0, Math.min(100, Number(cirGate.progress) || 0));
+        const firstMonth = extractFirstMonthFromPlan(cirGate.plan) || "-";
+        const lastMonth = extractLastMonthFromPlan(cirGate.plan) || "-";
+
+        if (cirProg <= 0) {
+          flightStatusHTML = `Waiting for submit<br/>on <span class="text-[#C00000] font-semibold">${escapeHtml(firstMonth)}</span>`;
+        } else if (cirProg < 100) {
+          flightStatusHTML = `In flight since<br/><span class="text-[#C00000] font-semibold">${escapeHtml(firstMonth)}</span>`;
+        } else {
+          flightStatusHTML = `Approved since<br/><span class="text-[#C00000] font-semibold">${escapeHtml(lastMonth)}</span>`;
+        }
+      }
+
+      // 2. Stage Progress: From lowest % progress > 0 (and < 100)
+      const activeStages = gates.filter(g => {
+        const p = Number(g.progress) || 0;
+        return p > 0 && p < 100;
+      });
+
+      let targetStage = null;
+      if (activeStages.length > 0) {
+        targetStage = activeStages.reduce((minStage, cur) =>
+          (Number(cur.progress) || 0) < (Number(minStage.progress) || 0) ? cur : minStage
+        );
+      } else {
+        targetStage = gates.find(g => (Number(g.progress) || 0) < 100) || gates[gates.length - 1] || null;
+      }
+
+      const stageStatusText = targetStage
+        ? `${targetStage.name} ${Math.max(0, Math.min(100, Number(targetStage.progress) || 0))}%`
+        : "-";
+
+      // 3. Finished Plan: Always show the last month of the lowest/final stage row (e.g., Stage Commission -> 31 Oct’25)
+      const finalStage = gates.length > 0 ? gates[gates.length - 1] : null;
+      const finishedMonth = finalStage
+        ? (String(finalStage.plan || "").split(/[-–—]/).pop().trim() || extractLastMonthFromPlan(finalStage.plan))
+        : "-";
+
+      // 4. Next spending: From the first future (red) month bar in Cost chart
+      const months = (proj.cost && Array.isArray(proj.cost.months)) ? proj.cost.months : [];
+      const nextRedMonth = months.find(m => m.status === "future");
+      const nextSpendingText = nextRedMonth ? nextRedMonth.label : "-";
+
+      // 5. Issue: From Issues list on the dashboard
+      const issuesList = Array.isArray(proj.issues) ? proj.issues.filter(Boolean) : [];
+      const issueText = issuesList.length > 0 ? issuesList.join("; ") : "-";
+
+      // 6. Budget: From Cost chart budget
+      const budgetVal = (proj.cost && proj.cost.budget !== undefined && proj.cost.budget !== null)
+        ? formatNumber(Number(proj.cost.budget) || 0)
+        : "-";
+
+      return {
+        id: proj.id,
+        title: proj.title || "Untitled Project",
+        budgetText: budgetVal,
+        flightStatusHTML,
+        stageStatusText,
+        nextSpendingText,
+        issueText,
+        finishedMonth: finishedMonth || "-",
+        note: proj.summaryNote || ""
+      };
+    }
+
+    function renderAllProjectsSummary() {
+      const tbody = document.getElementById("render-all-projects-tbody");
+      if (!tbody) return;
+
+      tbody.innerHTML = projects.map((proj, idx) => {
+        const row = computeProjectSummaryRow(proj);
+        const rowBg = idx % 2 === 0 ? "bg-[#F2ECE1]" : "bg-[#EAE2D3]";
+        const hasNote = row.note.trim().length > 0;
+
+        return `
+          <tr class="${rowBg} align-top transition hover:brightness-[0.98]">
+            <!-- Project Name (Click to open slide) -->
+            <td class="py-3 px-4 border-r border-white font-medium">
+              <button onclick="openProjectFromSummary('${row.id}')"
+                      title="Click to open ${escapeAttr(row.title)} slide"
+                      class="text-left text-black hover:text-[#6A0D25] hover:underline font-semibold leading-snug">
+                ${escapeHtml(row.title)}
+              </button>
+            </td>
+
+            <!-- Budget (From Cost budget) -->
+            <td class="py-3 px-4 border-r border-white font-semibold text-black tabular-nums">
+              ${escapeHtml(row.budgetText)}
+            </td>
+
+            <!-- Status (Flight Status from Stage CIR) -->
+            <td class="py-3 px-4 border-r border-white leading-snug">
+              ${row.flightStatusHTML}
+            </td>
+
+            <!-- Stage Progress (From lower % progress > 0) -->
+            <td class="py-3 px-4 border-r border-white font-semibold text-[#6A0D25]">
+              ${escapeHtml(row.stageStatusText)}
+            </td>
+
+            <!-- Next spending (From next red bar in Cost chart) -->
+            <td class="py-3 px-4 border-r border-white font-semibold text-[#6A0D25]">
+              ${escapeHtml(row.nextSpendingText)}
+            </td>
+
+            <!-- Issue (From Issues card) -->
+            <td class="py-3 px-4 border-r border-white font-medium text-[#6A0D25] break-words">
+              ${escapeHtml(row.issueText)}
+            </td>
+
+            <!-- Finished Plan (From final stage last month) -->
+            <td class="py-3 px-4 border-r border-white font-semibold text-[#6A0D25]">
+              ${escapeHtml(row.finishedMonth)}
+            </td>
+
+            <!-- Editable Note -->
+            <td onclick="openSummaryNoteModal('${row.id}')"
+                class="py-3 px-4 cursor-pointer group hover:bg-amber-100/70 transition">
+              ${hasNote
+                ? `<div class="text-black whitespace-pre-wrap leading-snug">${escapeHtml(row.note)}</div>
+                   <div class="text-[10px] text-slate-500 mt-1 opacity-0 group-hover:opacity-100">Click to edit</div>`
+                : `<span class="inline-block bg-[#FFFF00] text-[#6A0D25] font-semibold text-xs px-2 py-0.5 rounded border border-amber-400 shadow-xs">Click to Edit</span>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function openSummaryNoteModal(projId) {
+      const proj = projects.find(p => p.id === projId);
+      if (!proj) return;
+      const body = `
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Summary Note for <span class="text-[#6A0D25]">${escapeHtml(proj.title)}</span></label>
+          <textarea id="edit-summary-note-input" rows="4" placeholder="Enter executive note, action owner, or remarks..."
+                    class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#6A0D25] focus:outline-none">${escapeHtml(proj.summaryNote || "")}</textarea>
+        </div>
+      `;
+      const footer = `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-100">Cancel</button>
+        <button onclick="saveSummaryNoteModal('${projId}')" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold hover:bg-[#52081B]">Save Note</button>
+      `;
+      openModal("Edit Project Summary Note", body, footer);
+      setTimeout(() => document.getElementById("edit-summary-note-input")?.focus(), 50);
+    }
+
+    function saveSummaryNoteModal(projId) {
+      const proj = projects.find(p => p.id === projId);
+      if (!proj) return;
+      proj.summaryNote = document.getElementById("edit-summary-note-input").value.trim();
+      saveState("Updated summary note");
+      renderAllProjectsSummary();
+      closeModal();
+    }
+
+    async function copySummaryTableAsJPEG() {
+      const target = document.getElementById("summary-table-card");
+      if (!target || typeof html2canvas === "undefined") return;
+      showToast("Rendering Summary Table JPEG...");
+      try {
+        const canvas = await html2canvas(target, { scale: 2, backgroundColor: "#FFFFFF" });
+        if (navigator.clipboard && window.ClipboardItem) {
+          try {
+            const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
+            showToast("Copied All Projects Summary to Clipboard!");
+            return;
+          } catch (e) {
+            console.warn("Clipboard write blocked, downloading JPEG instead:", e);
+          }
+        }
+        const link = document.createElement("a");
+        link.download = `All_Projects_Summary_${new Date().toISOString().slice(0, 10)}.jpg`;
+        link.href = canvas.toDataURL("image/jpeg", 0.95);
+        link.click();
+        showToast("Summary JPEG Downloaded");
+      } catch (err) {
+        console.error(err);
+        showToast("Export failed. Try Print / PDF.");
+      }
+    }
+
+    function renderPhotoCollage(photos) {
+      const container = document.getElementById("render-photo-collage");
+      if (!photos || photos.length === 0) {
+        // Default 5-Photo Substation Construction Collage matching Slide 1
+        container.innerHTML = getDefaultSubstationCollageSVG();
+        return;
+      }
+
+      const normalized = photos.map(normalizePhotoItem);
+      const count = normalized.length;
+
+      const buildFramedImg = (item, idx) => {
+        const posX = item.posX ?? 50;
+        const posY = item.posY ?? 50;
+        const scale = (item.scale ?? 100) / 100;
+        return `
+          <div class="w-full h-full overflow-hidden relative bg-slate-100">
+            <img src="${item.src}"
+                 alt="Site photo ${idx + 1}"
+                 class="w-full h-full object-cover pointer-events-none"
+                 style="object-position: ${posX}% ${posY}%; transform: scale(${scale}); transform-origin: ${posX}% ${posY}%;" />
+          </div>`;
+      };
+
+      if (count === 1) {
+        container.innerHTML = `
+          <div class="w-full h-full">
+            ${buildFramedImg(normalized[0], 0)}
+          </div>`;
+      } else if (count === 2) {
+        container.innerHTML = `
+          <div class="w-full h-full grid grid-cols-2 gap-1">
+            ${normalized.map((item, i) => buildFramedImg(item, i)).join("")}
+          </div>`;
+      } else if (count === 3) {
+        container.innerHTML = `
+          <div class="w-full h-full grid grid-cols-3 gap-1">
+            <div class="col-span-2 grid grid-rows-2 gap-1 h-full">
+              ${buildFramedImg(normalized[0], 0)}
+              ${buildFramedImg(normalized[1], 1)}
+            </div>
+            ${buildFramedImg(normalized[2], 2)}
+          </div>`;
+      } else if (count === 4) {
+        container.innerHTML = `
+          <div class="w-full h-full grid grid-cols-2 grid-rows-2 gap-1">
+            ${normalized.slice(0, 4).map((item, i) => buildFramedImg(item, i)).join("")}
+          </div>`;
+      } else {
+        // Exact Slide 1 Layout: Left 2x2 grid + Right tall vertical photo (or extra grid if >5)
+        const extra = normalized.slice(5);
+        container.innerHTML = `
+          <div class="w-full h-full flex gap-1">
+            <div class="grid grid-cols-2 grid-rows-2 gap-1 h-full" style="width: 64%;">
+              ${buildFramedImg(normalized[0], 0)}
+              ${buildFramedImg(normalized[1], 1)}
+              ${buildFramedImg(normalized[2], 2)}
+              ${buildFramedImg(normalized[3], 3)}
+            </div>
+            <div class="flex-1 h-full flex flex-col gap-1">
+              <div class="w-full ${extra.length ? 'h-1/2' : 'h-full'} overflow-hidden">
+                ${buildFramedImg(normalized[4], 4)}
+              </div>
+              ${extra.length ? `<div class="w-full h-1/2 overflow-hidden">${buildFramedImg(extra[0], 5)}</div>` : ""}
+            </div>
+          </div>`;
+      }
+    }
+
+    function normalizePhotoItem(p) {
+      if (typeof p === "string") {
+        return { src: p, posX: 50, posY: 50, scale: 100 };
+      }
+      return {
+        src: p.src,
+        posX: typeof p.posX === "number" ? p.posX : 50,
+        posY: typeof p.posY === "number" ? p.posY : 50,
+        scale: typeof p.scale === "number" ? p.scale : 100
+      };
+    }
+
+    function renderFlowchart(flowchartUrl) {
+      const container = document.getElementById("render-flowchart");
+      if (!container) return;
+      if (flowchartUrl) {
+        container.innerHTML = `<img src="${flowchartUrl}" alt="Process Flowchart" class="max-w-full max-h-full object-contain" />`;
+      } else {
+        container.innerHTML = getDefaultFlowchartSVG();
+      }
+    }
+
+    function renderBulletList(elementId, items, emptyFallback = "") {
+      const container = document.getElementById(elementId);
+      if (!container) return;
+      const list = Array.isArray(items) ? items : [];
+      if (list.length === 0) {
+        container.innerHTML = emptyFallback
+          ? `<div class="text-gray-400 italic text-xs">${escapeHtml(emptyFallback)}</div>`
+          : "";
+        return;
+      }
+      container.innerHTML = list.map(item => `
+        <div class="flex items-start gap-1.5">
+          <span class="shrink-0 font-bold leading-tight">➤</span>
+          <span class="break-words">${escapeHtml(item)}</span>
+        </div>
+      `).join("");
+    }
+
+    function getNiceChartMax(maxVal) {
+      if (!maxVal || maxVal <= 0) return 100000;
+      const padded = maxVal * 1.15;
+      const magnitude = Math.pow(10, Math.floor(Math.log10(padded)));
+      const normalized = padded / magnitude;
+      let niceNorm = 10;
+      if (normalized <= 1.2) niceNorm = 1.2;
+      else if (normalized <= 1.5) niceNorm = 1.5;
+      else if (normalized <= 2) niceNorm = 2;
+      else if (normalized <= 2.5) niceNorm = 2.5;
+      else if (normalized <= 3) niceNorm = 3;
+      else if (normalized <= 4) niceNorm = 4;
+      else if (normalized <= 5) niceNorm = 5;
+      else if (normalized <= 6) niceNorm = 6;
+      else if (normalized <= 7.5) niceNorm = 7.5;
+      else if (normalized <= 8) niceNorm = 8;
+      return Math.ceil((niceNorm * magnitude) / 3) * 3;
+    }
+
+    function renderCostChart(costData) {
+      const container = document.getElementById("render-cost-chart");
+      const budget = Number(costData.budget) || 0;
+      const months = costData.months || [];
+
+      // Calculate Green Sum (past/current) and % of Budget
+      const greenSum = months
+        .filter(m => m.status === "past")
+        .reduce((acc, m) => acc + (Number(m.amount) || 0), 0);
+
+      let pct = budget > 0 ? Math.round((greenSum / budget) * 100) : 0;
+
+      // Dynamic Auto-Scaling Y-Axis to fit Budget & Monthly Bars
+      const maxVal = Math.max(budget, ...months.map(m => Number(m.amount) || 0), 1000);
+      const yMax = getNiceChartMax(maxVal);
+      const tick2 = Math.round((yMax * 2) / 3);
+      const tick1 = Math.round(yMax / 3);
+
+      // Build Bars Array: [Budget Bar, ...Monthly Bars]
+      const bars = [
+        { label: "Budget", amount: budget, status: "budget", displayVal: formatNumber(budget) },
+        ...months.map(m => ({
+          label: m.label,
+          amount: Number(m.amount) || 0,
+          status: m.status, // 'past' (green) or 'future' (red)
+          displayVal: Number(m.amount) === 0 ? "-" : formatNumber(Number(m.amount))
+        }))
+      ];
+
+      const plotHeightPx = 80;
+      const barsHTML = bars.map(b => {
+        const heightPct = yMax > 0 ? Math.min(100, Math.max(0, (b.amount / yMax) * 100)) : 0;
+        const barColor = b.status === "future" ? "#FF1E1E" : "#00B050";
+        const minBarPx = b.amount > 0 ? Math.max(2, (heightPct / 100) * plotHeightPx) : 0;
+
+        return `
+          <div class="flex-1 flex flex-col items-center justify-end h-full relative group">
+            <!-- Rotated Vertical Value Label -->
+            <div class="absolute bottom-1 text-[7.5px] font-semibold text-white tracking-tight whitespace-nowrap pointer-events-none"
+                 style="writing-mode: vertical-rl; transform: rotate(180deg); margin-bottom: ${minBarPx > 22 ? 2 : minBarPx + 2}px; text-shadow: 0 1px 2px rgba(0,0,0,0.95);">
+              ${b.displayVal}
+            </div>
+            <!-- Vertical Bar -->
+            <div class="w-[68%] transition-all duration-300"
+                 style="height: ${minBarPx}px; background-color: ${barColor};">
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const xLabelsHTML = bars.map(b => `
+        <div class="flex-1 flex items-center justify-center h-full overflow-visible">
+          <span class="text-[7.5px] text-gray-200 leading-none whitespace-nowrap"
+                style="writing-mode: vertical-rl; transform: rotate(180deg);">
+            ${escapeHtml(b.label)}
+          </span>
+        </div>
+      `).join("");
+
+      container.innerHTML = `
+        <!-- Floating Yellow Summary % Badge (Slide 1 & Slide 5 Requirement) -->
+        <div class="absolute top-1 left-1/2 -translate-x-1/2 z-20 bg-[#FFFF00] text-[#D00000] font-extrabold text-[11px] px-3 py-0.5 rounded shadow border border-yellow-500">
+          ${pct}%
+        </div>
+
+        <!-- Chart Plot Area with Y-Axis & Gridlines -->
+        <div class="flex-1 flex items-stretch pt-2 pb-1 relative min-h-0">
+          <!-- Y-Axis Labels -->
+          <div class="w-[52px] pr-1.5 flex flex-col justify-between text-right text-[7.5px] text-gray-300 leading-none shrink-0 select-none">
+            <span>${formatNumber(yMax)}</span>
+            <span>${formatNumber(tick2)}</span>
+            <span>${formatNumber(tick1)}</span>
+            <span>-</span>
+          </div>
+
+          <!-- Grid + Bars -->
+          <div class="flex-1 relative flex items-end border-b border-gray-500 px-0.5">
+            <!-- Horizontal Grid Lines -->
+            <div class="absolute inset-0 flex flex-col justify-between pointer-events-none">
+              <div class="border-t border-gray-600/60 w-full"></div>
+              <div class="border-t border-gray-600/60 w-full"></div>
+              <div class="border-t border-gray-600/60 w-full"></div>
+              <div></div>
+            </div>
+            ${barsHTML}
+          </div>
+        </div>
+
+        <!-- X-Axis Full-Word 90-Degree Labels Row -->
+        <div class="flex items-center pl-[52px] pr-0.5 h-[28px] shrink-0 pt-0.5">
+          ${xLabelsHTML}
+        </div>
+      `;
+    }
+
+    function renderStageGates(stageGates) {
+      const container = document.getElementById("render-stage-gates");
+      container.innerHTML = (stageGates || []).map((row, idx) => {
+        const bgClass = idx % 2 === 0 ? "bg-[#F2ECE1]" : "bg-[#EAE2D3]";
+        const prog = Math.max(0, Math.min(100, Number(row.progress) || 0));
+
+        // 100% -> Green Circle, 1%..99% -> Green Arrow-Up, 0% -> Blank
+        let statusIcon = "";
+        if (prog >= 100) {
+          statusIcon = `<span class="inline-block w-[18px] h-[18px] rounded-full bg-[#00B050] shadow-sm"></span>`;
+        } else if (prog > 0) {
+          statusIcon = `<span class="inline-flex items-center justify-center text-[#00B050] font-black text-[16px] leading-none" title="In Progress (${prog}%)">⬆</span>`;
+        }
+
+        return `
+          <div class="grid items-center text-[12.5px] text-black flex-1 min-h-[26px] ${bgClass}" style="grid-template-columns: 112px 136px 66px 81px;">
+            <div class="px-2 font-normal truncate border-r border-white h-full flex items-center">${escapeHtml(row.name)}</div>
+            <div class="px-1.5 text-center truncate border-r border-white h-full flex items-center justify-center">${escapeHtml(row.plan)}</div>
+            <div class="px-1 text-center font-medium border-r border-white h-full flex items-center justify-center">${prog}%</div>
+            <div class="flex items-center justify-center h-full">${statusIcon}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderSafety(safetyItems) {
+      const container = document.getElementById("render-safety");
+      container.innerHTML = (safetyItems || []).map(item => `
+        <div class="grid grid-cols-2 items-center px-3 bg-[#F2ECE1]">
+          <div class="font-normal text-black border-r border-black h-full flex items-center pr-2 truncate">${escapeHtml(item.label)}</div>
+          <div class="font-normal text-black text-center h-full flex items-center justify-center">${escapeHtml(item.value)}</div>
+        </div>
+      `).join("");
+    }
+
+    /*************************************************************************
+     * 4. MODAL ENGINE & EDITORS FOR ALL SLIDE SECTIONS
+     *************************************************************************/
+    function openModal(title, bodyHTML, footerHTML) {
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-body").innerHTML = bodyHTML;
+      document.getElementById("modal-footer").innerHTML = footerHTML;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
+    function closeModal() {
+      stopPhotoPan();
+      document.getElementById("modal-backdrop").classList.add("hidden");
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === "modal-backdrop") {
+        closeModal();
+      }
+    }
+
+    // --- SLIDE 2: Edit Project Name & Objective ---
+    function openHeaderModal() {
+      const proj = getCurrentProject();
+      const objectivesText = (proj.objectives || []).join("\n");
+      const body = `
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Project Name (Banner Title)</label>
+          <input id="edit-title-input" type="text" value="${escapeAttr(proj.title)}"
+                 class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#6A0D25] focus:outline-none font-semibold text-base" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Objective Bullets <span class="font-normal text-slate-500">(One bullet per line)</span></label>
+          <textarea id="edit-objectives-input" rows="4"
+                    class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#6A0D25] focus:outline-none leading-relaxed">${escapeHtml(objectivesText)}</textarea>
+        </div>
+      `;
+      const footer = `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-100">Cancel</button>
+        <button onclick="saveHeaderModal()" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold hover:bg-[#52081B]">Save Changes</button>
+      `;
+      openModal("Edit Project Name & Objective", body, footer);
+    }
+
+    function saveHeaderModal() {
+      const proj = getCurrentProject();
+      const newTitle = document.getElementById("edit-title-input").value.trim();
+      const newObjs = document.getElementById("edit-objectives-input").value
+        .split("\n")
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      if (newTitle) proj.title = newTitle;
+      proj.objectives = newObjs.length > 0 ? newObjs : ["Enter project objective"];
+      saveState("Updated Project Name & Objective");
+      renderAll();
+      closeModal();
+    }
+
+    // --- HEADER RIGHT: Custom PNG Logo Upload (Keeps #6A0D25 Background) ---
+    function openLogoModal() {
+      const proj = getCurrentProject();
+      const previewContent = proj.logoUrl
+        ? `<img id="logo-modal-preview-img" src="${proj.logoUrl}" alt="Logo Preview" class="max-h-full max-w-full object-contain" />`
+        : `<div id="logo-modal-preview-svg" class="w-full h-full flex items-center justify-center">${getDefaultTysonLogoSVG()}</div>`;
+
+      const body = `
+        <p class="text-slate-600 text-xs">Upload a PNG logo (transparent PNG recommended). The dark maroon (<b>#6A0D25</b>) banner background is preserved behind your logo.</p>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label class="px-4 py-2 bg-[#6A0D25] hover:bg-[#52081B] text-white font-bold rounded-lg cursor-pointer shadow-sm">
+            Upload PNG Logo
+            <input type="file" accept="image/png,image/*" class="hidden" onchange="handleLogoUpload(event)" />
+          </label>
+          <button type="button" onclick="resetLogoDefault()" class="px-3 py-2 border border-slate-300 rounded-lg hover:bg-slate-100 text-xs font-semibold">
+            Restore Default Tyson Foods Logo
+          </button>
+        </div>
+        <div class="rounded-xl p-4 h-36 flex items-center justify-center border border-rose-900/30 shadow-inner" style="background-color: #6A0D25;">
+          ${previewContent}
+        </div>
+      `;
+      const footer = `
+        <button onclick="closeModal()" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold hover:bg-[#52081B]">Done</button>
+      `;
+      openModal("Edit Header Logo (PNG)", body, footer);
+    }
+
+    function handleLogoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const proj = getCurrentProject();
+        proj.logoUrl = dataUrl;
+        saveState("Updated header logo");
+        renderAll();
+        openLogoModal();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetLogoDefault() {
+      const proj = getCurrentProject();
+      proj.logoUrl = "";
+      saveState("Restored default logo");
+      renderAll();
+      openLogoModal();
+    }
+
+    // --- SLIDE 3 (Left): Photo Collage Manager (Auto-fit window + Drag-to-Move / Zoom Framing) ---
+    let tempPhotos = [];
+    let activePanState = null;
+
+    function openPhotosModal() {
+      const proj = getCurrentProject();
+      tempPhotos = (proj.photos || []).map(p => ({ ...normalizePhotoItem(p) }));
+      renderPhotosModalContent();
+    }
+
+    function getSlotAspectClass(idx, totalCount) {
+      // Matches the actual aspect ratio of each slot on the slide so framing is WYSIWYG
+      if (totalCount === 1) return "aspect-[2.1/1]";
+      if (totalCount === 2) return "aspect-[1.05/1]";
+      if (totalCount === 3) return idx === 2 ? "aspect-[0.72/1]" : "aspect-[1.4/1]";
+      if (totalCount === 4) return "aspect-[1.05/1]";
+      // 5 or 6 photos: #1-#4 are landscape 2x2 grid, #5 (and #6) are right-hand column
+      if (idx < 4) return "aspect-[1.35/1]";
+      return totalCount === 5 ? "aspect-[0.75/1]" : "aspect-[1.5/1]";
+    }
+
+    function renderPhotosModalContent() {
+      const count = tempPhotos.length;
+      const body = `
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-950 space-y-1">
+          <div><strong>Auto-Fit &amp; Move Area:</strong> Upload 1 to 6 site progress photos.</div>
+          <div class="text-rose-800 font-semibold">✋ Drag any picture directly inside its red dashed frame (and use Zoom) to position the exact area shown on the slide.</div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label class="px-4 py-2 bg-[#6A0D25] hover:bg-[#52081B] text-white font-bold rounded-lg cursor-pointer shadow-sm flex items-center gap-2">
+            <span>+ Add Pictures (Auto-Fit)</span>
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handlePhotosUpload(event)" />
+          </label>
+          ${count > 0 ? `
+            <button type="button" onclick="tempPhotos = []; renderPhotosModalContent();" class="px-3 py-2 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg text-xs font-semibold">
+              Clear &amp; Restore Default Sample Photos
+            </button>
+          ` : ""}
+        </div>
+
+        <div id="photo-thumbs-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-2">
+          ${count === 0
+            ? `<div class="col-span-full text-center py-8 border-2 border-dashed border-slate-300 rounded-xl text-slate-500">
+                Currently displaying default Substation 115kV sample collage.<br/>Click <b>"+ Add Pictures"</b> above to upload your project photos.
+               </div>`
+            : tempPhotos.map((item, idx) => {
+              const aspectClass = getSlotAspectClass(idx, count);
+              const scaleVal = (item.scale || 100) / 100;
+              return `
+              <div class="border border-slate-300 rounded-xl overflow-hidden bg-slate-50 flex flex-col shadow-sm">
+                <!-- Interactive Drag-to-Pan Frame Window -->
+                <div class="relative w-full bg-slate-200 flex items-center justify-center p-2">
+                  <div class="photo-pan-viewport relative w-full ${aspectClass} max-h-36 overflow-hidden bg-white border-2 border-dashed border-red-500 rounded shadow-inner"
+                       onpointerdown="startPhotoPan(event, ${idx})"
+                       title="Drag to move picture area">
+                    <img id="modal-photo-img-${idx}"
+                         src="${item.src}"
+                         draggable="false"
+                         class="w-full h-full object-cover pointer-events-none select-none"
+                         style="object-position: ${item.posX}% ${item.posY}%; transform: scale(${scaleVal}); transform-origin: ${item.posX}% ${item.posY}%;" />
+                    <span class="absolute top-1 left-1 bg-black/75 text-white text-[10px] font-bold px-1.5 py-0.5 rounded pointer-events-none">#${idx + 1}</span>
+                    <span class="absolute bottom-1 right-1 bg-amber-300/95 text-red-900 border border-dashed border-red-600 text-[9px] font-extrabold px-1.5 py-0.2 rounded pointer-events-none">
+                      ✥ Drag Area
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Zoom & Quick Controls Bar -->
+                <div class="px-2.5 py-2 bg-white border-t border-slate-200 space-y-1.5">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">Zoom</span>
+                    <input type="range" min="100" max="250" step="5" value="${item.scale}"
+                           oninput="updateTempPhotoZoom(${idx}, this.value)"
+                           class="flex-1 accent-[#6A0D25] h-1.5 bg-slate-200 rounded-lg cursor-pointer" />
+                    <span id="modal-photo-zoom-label-${idx}" class="text-[10px] font-mono font-bold text-slate-700 w-9 text-right">${item.scale}%</span>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-1 pt-0.5">
+                    <div class="flex items-center gap-1">
+                      ${idx > 0 ? `<button type="button" onclick="moveTempPhoto(${idx}, -1)" title="Move earlier" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-bold">◀</button>` : ""}
+                      ${idx < count - 1 ? `<button type="button" onclick="moveTempPhoto(${idx}, 1)" title="Move later" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-bold">▶</button>` : ""}
+                      <button type="button" onclick="resetTempPhotoFrame(${idx})" title="Center & Reset Zoom" class="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded text-[10px] font-semibold">
+                        Center
+                      </button>
+                    </div>
+                    <button type="button" onclick="removeTempPhoto(${idx})" class="px-2 py-0.5 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white rounded text-[10px] font-bold transition">
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>`;
+            }).join("")
+          }
+        </div>
+      `;
+      const footer = `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-100">Cancel</button>
+        <button onclick="savePhotosModal()" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold hover:bg-[#52081B]">Apply &amp; Auto-Fit Window</button>
+      `;
+      openModal("Manage Project Pictures (Auto-Fit Window)", body, footer);
+    }
+
+    function startPhotoPan(event, idx) {
+      event.preventDefault();
+      const viewport = event.currentTarget;
+      const item = tempPhotos[idx];
+      if (!item) return;
+
+      activePanState = {
+        idx,
+        startX: event.clientX,
+        startY: event.clientY,
+        origPosX: item.posX,
+        origPosY: item.posY,
+        rectW: Math.max(1, viewport.clientWidth),
+        rectH: Math.max(1, viewport.clientHeight)
+      };
+
+      window.addEventListener("pointermove", onPhotoPanMove);
+      window.addEventListener("pointerup", stopPhotoPan);
+      window.addEventListener("pointercancel", stopPhotoPan);
+    }
+
+    function onPhotoPanMove(event) {
+      if (!activePanState) return;
+      const { idx, startX, startY, origPosX, origPosY, rectW, rectH } = activePanState;
+      const item = tempPhotos[idx];
+      if (!item) return;
+
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+
+      // Dragging the image right reveals more of the left side (decreases object-position X%)
+      const sensitivity = 100;
+      const nextX = Math.max(0, Math.min(100, Math.round((origPosX - (dx / rectW) * sensitivity) * 10) / 10));
+      const nextY = Math.max(0, Math.min(100, Math.round((origPosY - (dy / rectH) * sensitivity) * 10) / 10));
+
+      item.posX = nextX;
+      item.posY = nextY;
+
+      const imgEl = document.getElementById(`modal-photo-img-${idx}`);
+      if (imgEl) {
+        const scaleVal = (item.scale || 100) / 100;
+        imgEl.style.objectPosition = `${nextX}% ${nextY}%`;
+        imgEl.style.transformOrigin = `${nextX}% ${nextY}%`;
+        imgEl.style.transform = `scale(${scaleVal})`;
+      }
+    }
+
+    function stopPhotoPan() {
+      activePanState = null;
+      window.removeEventListener("pointermove", onPhotoPanMove);
+      window.removeEventListener("pointerup", stopPhotoPan);
+      window.removeEventListener("pointercancel", stopPhotoPan);
+    }
+
+    function updateTempPhotoZoom(idx, val) {
+      const item = tempPhotos[idx];
+      if (!item) return;
+      const num = Math.max(100, Math.min(250, Number(val) || 100));
+      item.scale = num;
+
+      const labelEl = document.getElementById(`modal-photo-zoom-label-${idx}`);
+      if (labelEl) labelEl.textContent = `${num}%`;
+
+      const imgEl = document.getElementById(`modal-photo-img-${idx}`);
+      if (imgEl) {
+        imgEl.style.transformOrigin = `${item.posX}% ${item.posY}%`;
+        imgEl.style.transform = `scale(${num / 100})`;
+      }
+    }
+
+    function resetTempPhotoFrame(idx) {
+      const item = tempPhotos[idx];
+      if (!item) return;
+      item.posX = 50;
+      item.posY = 50;
+      item.scale = 100;
+      renderPhotosModalContent();
+    }
+
+    function handlePhotosUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      let processed = 0;
+      files.forEach(file => {
+        compressImageFile(file, 900, 0.82, (dataUrl) => {
+          if (tempPhotos.length < 6) {
+            tempPhotos.push({ src: dataUrl, posX: 50, posY: 50, scale: 100 });
+          }
+          processed++;
+          if (processed === files.length) {
+            renderPhotosModalContent();
+          }
+        });
+      });
+    }
+
+    function removeTempPhoto(idx) {
+      tempPhotos.splice(idx, 1);
+      renderPhotosModalContent();
+    }
+
+    function moveTempPhoto(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= tempPhotos.length) return;
+      [tempPhotos[idx], tempPhotos[target]] = [tempPhotos[target], tempPhotos[idx]];
+      renderPhotosModalContent();
+    }
+
+    function savePhotosModal() {
+      const proj = getCurrentProject();
+      proj.photos = tempPhotos.map(p => ({ ...normalizePhotoItem(p) }));
+      saveState("Updated & framed site pictures");
+      renderAll();
+      closeModal();
+    }
+
+    // --- SLIDE 3 (Center): Flowchart / Diagram Window ---
+    function openFlowchartModal() {
+      const proj = getCurrentProject();
+      const body = `
+        <p class="text-slate-600">Upload a workflow diagram, single-line electrical schematic, or process chart. It will auto-fit inside the center diagram window.</p>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label class="px-4 py-2 bg-[#6A0D25] hover:bg-[#52081B] text-white font-bold rounded-lg cursor-pointer">
+            Upload Diagram Image
+            <input type="file" accept="image/*" class="hidden" onchange="handleFlowchartUpload(event)" />
+          </label>
+          <button type="button" onclick="resetFlowchartDefault()" class="px-3 py-2 border border-slate-300 rounded-lg hover:bg-slate-100 font-medium">
+            Restore Default Flowchart
+          </button>
+        </div>
+        <div id="flowchart-preview" class="border border-slate-200 rounded-xl p-3 bg-white h-60 flex items-center justify-center">
+          ${proj.flowchartUrl ? `<img src="${proj.flowchartUrl}" class="max-h-full max-w-full object-contain" />` : getDefaultFlowchartSVG()}
+        </div>
+      `;
+      const footer = `
+        <button onclick="closeModal()" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold">Done</button>
+      `;
+      openModal("Edit Process Flowchart / Diagram", body, footer);
+    }
+
+    function handleFlowchartUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      compressImageFile(file, 1000, 0.88, (dataUrl) => {
+        const proj = getCurrentProject();
+        proj.flowchartUrl = dataUrl;
+        saveState("Updated flowchart diagram");
+        renderAll();
+        document.getElementById("flowchart-preview").innerHTML = `<img src="${dataUrl}" class="max-h-full max-w-full object-contain" />`;
+      });
+    }
+
+    function resetFlowchartDefault() {
+      const proj = getCurrentProject();
+      proj.flowchartUrl = "";
+      saveState("Restored default flowchart");
+      renderAll();
+      document.getElementById("flowchart-preview").innerHTML = getDefaultFlowchartSVG();
+    }
+
+    // --- SLIDE 4: Bullet List Editor (Upcoming Major Activities, Issues, Previous tasks) ---
+    function openListModal(sectionKey) {
+      const proj = getCurrentProject();
+      const titles = {
+        upcoming: "Edit Upcoming Major Activities",
+        issues: "Edit Issues",
+        previous: "Edit Previous Tasks"
+      };
+      const items = proj[sectionKey] || [];
+
+      const body = `
+        <div class="flex items-center justify-between">
+          <span class="text-slate-600 text-xs">Each item displays with a <b>➤</b> bullet inside the card.</span>
+          <button type="button" onclick="addListRowInput()" class="px-3 py-1 bg-[#6A0D25] text-white text-xs font-bold rounded-lg hover:bg-[#52081B]">
+            + Add Item
+          </button>
+        </div>
+        <div id="list-editor-rows" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+          ${items.length === 0 ? "" : items.map(txt => `
+            <div class="flex items-center gap-2">
+              <span class="text-[#6A0D25] font-bold">➤</span>
+              <input type="text" value="${escapeAttr(txt)}" class="list-item-input flex-1 px-3 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#6A0D25] focus:outline-none" />
+              <button type="button" onclick="this.parentElement.remove()" class="px-2.5 py-1 text-rose-600 hover:bg-rose-50 rounded-lg font-bold">&times;</button>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      const footer = `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-100">Cancel</button>
+        <button onclick="saveListModal('${sectionKey}')" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold hover:bg-[#52081B]">Save Changes</button>
+      `;
+      openModal(titles[sectionKey], body, footer);
+      if (items.length === 0) addListRowInput();
+    }
+
+    function addListRowInput() {
+      const container = document.getElementById("list-editor-rows");
+      const div = document.createElement("div");
+      div.className = "flex items-center gap-2";
+      div.innerHTML = `
+        <span class="text-[#6A0D25] font-bold">➤</span>
+        <input type="text" placeholder="Enter bullet text..." class="list-item-input flex-1 px-3 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#6A0D25] focus:outline-none" />
+        <button type="button" onclick="this.parentElement.remove()" class="px-2.5 py-1 text-rose-600 hover:bg-rose-50 rounded-lg font-bold">&times;</button>
+      `;
+      container.appendChild(div);
+      div.querySelector("input").focus();
+    }
+
+    function saveListModal(sectionKey) {
+      const proj = getCurrentProject();
+      const vals = Array.from(document.querySelectorAll(".list-item-input"))
+        .map(el => el.value.trim())
+        .filter(Boolean);
+      proj[sectionKey] = vals;
+      saveState("Updated list");
+      renderAll();
+      closeModal();
+    }
+
+    // --- SLIDE 4 (Bottom Right): Safety Metrics Editor ---
+    function openSafetyModal() {
+      const proj = getCurrentProject();
+      const body = `
+        <p class="text-xs text-slate-600">Update onsite working hours and safety incident counters.</p>
+        <div class="space-y-2.5">
+          ${proj.safety.map((row, idx) => `
+            <div class="grid grid-cols-2 gap-3 items-center">
+              <input type="text" value="${escapeAttr(row.label)}" class="safety-label-input px-3 py-2 border border-slate-300 rounded-lg bg-slate-50 font-medium" />
+              <input type="text" value="${escapeAttr(row.value)}" class="safety-val-input px-3 py-2 border border-slate-300 rounded-lg font-bold text-center focus:ring-2 focus:ring-[#6A0D25] focus:outline-none" />
+            </div>
+          `).join("")}
+        </div>
+      `;
+      const footer = `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-100">Cancel</button>
+        <button onclick="saveSafetyModal()" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold hover:bg-[#52081B]">Save Safety</button>
+      `;
+      openModal("Edit Safety Metrics", body, footer);
+    }
+
+    function saveSafetyModal() {
+      const proj = getCurrentProject();
+      const labels = document.querySelectorAll(".safety-label-input");
+      const vals = document.querySelectorAll(".safety-val-input");
+      proj.safety = Array.from(labels).map((el, i) => ({
+        label: el.value.trim() || "Metric",
+        value: vals[i].value.trim() || "0"
+      }));
+      saveState("Updated Safety metrics");
+      renderAll();
+      closeModal();
+    }
+
+    // --- SLIDE 5: Cost Budget & Monthly Spending Editor (Green = Past/Current + % Summary, Red = Future) ---
+    function openCostModal() {
+      const proj = getCurrentProject();
+      const cost = proj.cost;
+
+      const body = `
+        <div class="bg-slate-100 p-3.5 rounded-xl border border-slate-200 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Total Approved Budget</label>
+              <input id="cost-budget-input" type="number" step="any" value="${cost.budget}" oninput="recalcCostPreview()"
+                     class="w-full px-3 py-2 border border-slate-300 rounded-lg font-bold text-emerald-800 bg-white focus:ring-2 focus:ring-[#6A0D25] focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Quick Cutoff (Past/Current vs Future)</label>
+              <select id="cost-cutoff-select" onchange="applyCostCutoff(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-semibold">
+                <option value="">-- Custom per month below --</option>
+                ${cost.months.map((m, i) => `<option value="${i}">Up to #${i + 1} (${m.label}) = Green, After = Red</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <!-- Live Summary Pill -->
+          <div id="cost-live-summary" class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs">
+            <!-- Populated by recalcCostPreview() -->
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span class="font-bold text-slate-700 text-xs uppercase">Monthly Spending Breakdown</span>
+          <button type="button" onclick="addCostMonthRow()" class="text-xs font-bold text-[#6A0D25] hover:underline">+ Add Month</button>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="grid grid-cols-12 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
+            <div class="col-span-3">Month</div>
+            <div class="col-span-4">Amount</div>
+            <div class="col-span-4">Bar Color (Status)</div>
+            <div class="col-span-1 text-center">Del</div>
+          </div>
+          <div id="cost-months-list" class="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+            ${cost.months.map((m, idx) => buildCostMonthRowHTML(m.label, m.amount, m.status)).join("")}
+          </div>
+        </div>
+      `;
+
+      const footer = `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-100">Cancel</button>
+        <button onclick="saveCostModal()" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold hover:bg-[#52081B]">Update Cost Chart</button>
+      `;
+
+      openModal("Edit Budget & Monthly Spending (Cost Chart)", body, footer);
+      recalcCostPreview();
+    }
+
+    function buildCostMonthRowHTML(label, amount, status) {
+      return `
+        <div class="cost-month-row grid grid-cols-12 gap-2 items-center px-3 py-1.5">
+          <div class="col-span-3">
+            <input type="text" value="${escapeAttr(label)}" class="cm-label w-full px-2 py-1 border border-slate-300 rounded text-xs font-semibold" />
+          </div>
+          <div class="col-span-4">
+            <input type="number" step="any" value="${amount}" oninput="recalcCostPreview()" class="cm-amount w-full px-2 py-1 border border-slate-300 rounded text-xs font-mono" />
+          </div>
+          <div class="col-span-4">
+            <select onchange="recalcCostPreview()" class="cm-status w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold ${status === 'future' ? 'text-red-600 bg-red-50' : 'text-emerald-700 bg-emerald-50'}">
+              <option value="past" ${status === "past" ? "selected" : ""}>🟢 Past / Current</option>
+              <option value="future" ${status === "future" ? "selected" : ""}>🔴 Future Month</option>
+            </select>
+          </div>
+          <div class="col-span-1 text-center">
+            <button type="button" onclick="this.closest('.cost-month-row').remove(); recalcCostPreview();" class="text-rose-600 font-bold hover:bg-rose-50 px-1.5 rounded">&times;</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function addCostMonthRow() {
+      const list = document.getElementById("cost-months-list");
+      list.insertAdjacentHTML("beforeend", buildCostMonthRowHTML("Oct", 0, "future"));
+      recalcCostPreview();
+    }
+
+    function applyCostCutoff(cutoffIdx) {
+      if (cutoffIdx === "") return;
+      const limit = Number(cutoffIdx);
+      const rows = document.querySelectorAll(".cost-month-row");
+      rows.forEach((row, idx) => {
+        const sel = row.querySelector(".cm-status");
+        sel.value = idx <= limit ? "past" : "future";
+      });
+      recalcCostPreview();
+    }
+
+    function recalcCostPreview() {
+      const budget = Number(document.getElementById("cost-budget-input")?.value) || 0;
+      const rows = document.querySelectorAll(".cost-month-row");
+      let greenSum = 0;
+      let redSum = 0;
+
+      rows.forEach(row => {
+        const amt = Number(row.querySelector(".cm-amount").value) || 0;
+        const sel = row.querySelector(".cm-status");
+        if (sel.value === "past") {
+          greenSum += amt;
+          sel.className = "cm-status w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold text-emerald-700 bg-emerald-50";
+        } else {
+          redSum += amt;
+          sel.className = "cm-status w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold text-red-600 bg-red-50";
+        }
+      });
+
+      const pct = budget > 0 ? Math.round((greenSum / budget) * 100) : 0;
+      const summaryEl = document.getElementById("cost-live-summary");
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <div><span class="text-emerald-400 font-bold">● Green (Past/Current):</span> ${formatNumber(greenSum)}</div>
+          <div><span class="text-red-400 font-bold">● Red (Future):</span> ${formatNumber(redSum)}</div>
+          <div class="bg-[#FFFF00] text-[#D00000] font-extrabold px-2.5 py-0.5 rounded">Summary %: ${pct}%</div>
+        `;
+      }
+    }
+
+    function saveCostModal() {
+      const proj = getCurrentProject();
+      const budget = Number(document.getElementById("cost-budget-input").value) || 0;
+      const rows = document.querySelectorAll(".cost-month-row");
+      const months = Array.from(rows).map(row => ({
+        label: row.querySelector(".cm-label").value.trim() || "-",
+        amount: Number(row.querySelector(".cm-amount").value) || 0,
+        status: row.querySelector(".cm-status").value
+      }));
+
+      proj.cost.budget = budget;
+      proj.cost.months = months;
+      saveState("Updated Cost chart");
+      renderAll();
+      closeModal();
+    }
+
+    // --- SLIDE 6: Stage Gate Progression Editor (Plan, % Progress, Auto Green Circle vs Arrow-Up) ---
+    function openStageGateModal() {
+      const proj = getCurrentProject();
+      const body = `
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <strong>Auto Status Rule:</strong> Progress = <b>100%</b> shows a <span class="inline-block w-3 h-3 rounded-full bg-[#00B050] align-middle"></span> <b>Green Circle</b>. Progress &lt; <b>100%</b> automatically shows an <b>⬆ Arrow-Up</b>.
+          </div>
+          <button type="button" onclick="addStageGateRow()" class="px-3 py-1 bg-[#6A0D25] text-white font-bold rounded-lg hover:bg-[#52081B]">
+            + Add Stage
+          </button>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="grid grid-cols-12 bg-[#6A0D25] text-white text-xs font-bold py-2 px-2.5">
+            <div class="col-span-4">Stage Name</div>
+            <div class="col-span-4">Plan</div>
+            <div class="col-span-2 text-center">% Progress</div>
+            <div class="col-span-1 text-center">Status</div>
+            <div class="col-span-1 text-center">Del</div>
+          </div>
+          <div id="stage-gate-editor-list" class="divide-y divide-slate-200 max-h-80 overflow-y-auto">
+            ${proj.stageGates.map(sg => buildStageGateRowHTML(sg.name, sg.plan, sg.progress)).join("")}
+          </div>
+        </div>
+      `;
+
+      const footer = `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-100">Cancel</button>
+        <button onclick="saveStageGateModal()" class="px-5 py-2 rounded-lg bg-[#6A0D25] text-white font-bold hover:bg-[#52081B]">Save Stage Gates</button>
+      `;
+
+      openModal("Edit Stage Gate Progression", body, footer);
+    }
+
+    function buildStageGateRowHTML(name, plan, progress) {
+      const prog = Math.max(0, Math.min(100, Number(progress) || 0));
+      const previewIcon = prog >= 100
+        ? `<span class="inline-block w-4 h-4 rounded-full bg-[#00B050]"></span>`
+        : (prog > 0 ? `<span class="text-[#00B050] font-black text-base">⬆</span>` : "");
+
+      return `
+        <div class="sg-edit-row grid grid-cols-12 gap-1.5 items-center px-2.5 py-1.5 bg-white hover:bg-slate-50">
+          <div class="col-span-4">
+            <input type="text" value="${escapeAttr(name)}" class="sg-name w-full px-2 py-1 border border-slate-300 rounded text-xs font-medium" />
+          </div>
+          <div class="col-span-4">
+            <input type="text" value="${escapeAttr(plan)}" class="sg-plan w-full px-2 py-1 border border-slate-300 rounded text-xs" />
+          </div>
+          <div class="col-span-2">
+            <input type="number" min="0" max="100" value="${prog}" oninput="updateStageRowPreview(this)"
+                   class="sg-progress w-full px-1.5 py-1 border border-slate-300 rounded text-xs font-bold text-center" />
+          </div>
+          <div class="col-span-1 flex items-center justify-center sg-status-preview">
+            ${previewIcon}
+          </div>
+          <div class="col-span-1 text-center">
+            <button type="button" onclick="this.closest('.sg-edit-row').remove()" class="text-rose-600 font-bold hover:bg-rose-50 px-1.5 rounded">&times;</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateStageRowPreview(inputEl) {
+      const val = Math.max(0, Math.min(100, Number(inputEl.value) || 0));
+      const previewCell = inputEl.closest(".sg-edit-row").querySelector(".sg-status-preview");
+      previewCell.innerHTML = val >= 100
+        ? `<span class="inline-block w-4 h-4 rounded-full bg-[#00B050]"></span>`
+        : (val > 0 ? `<span class="text-[#00B050] font-black text-base">⬆</span>` : "");
+    }
+
+    function addStageGateRow() {
+      const list = document.getElementById("stage-gate-editor-list");
+      list.insertAdjacentHTML("beforeend", buildStageGateRowHTML("New Stage", "TBD", 0));
+    }
+
+    function saveStageGateModal() {
+      const proj = getCurrentProject();
+      const rows = document.querySelectorAll(".sg-edit-row");
+      proj.stageGates = Array.from(rows).map(r => ({
+        name: r.querySelector(".sg-name").value.trim() || "Stage",
+        plan: r.querySelector(".sg-plan").value.trim() || "-",
+        progress: Math.max(0, Math.min(100, Number(r.querySelector(".sg-progress").value) || 0))
+      }));
+      saveState("Updated Stage Gate Progression");
+      renderAll();
+      closeModal();
+    }
+
+    /*************************************************************************
+     * 5. MULTI-PROJECT, EXPORT PNG, JSON BACKUP & UTILITIES
+     *************************************************************************/
+    function createNewProject() {
+      const current = getCurrentProject();
+      const body = `
+        <p class="text-slate-600">Create a blank project template or duplicate the current project (<b>${escapeHtml(current.title)}</b>).</p>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">New Project Title</label>
+          <input id="new-proj-name" type="text" value="${escapeAttr(current.title + ' (Copy)')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold" />
+        </div>
+        <div class="flex gap-3 pt-2">
+          <button type="button" onclick="confirmCreateProject(true)" class="flex-1 py-2.5 bg-[#6A0D25] text-white font-bold rounded-lg hover:bg-[#52081B]">
+            Duplicate Current Project
+          </button>
+          <button type="button" onclick="confirmCreateProject(false)" class="flex-1 py-2.5 border border-slate-300 text-slate-800 font-bold rounded-lg hover:bg-slate-100">
+            Start Fresh Default Template
+          </button>
+        </div>
+      `;
+      openModal("Create / Duplicate Project", body, `<button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300">Cancel</button>`);
+    }
+
+    function confirmCreateProject(duplicate) {
+      const name = document.getElementById("new-proj-name").value.trim() || "New Project";
+      const newId = "proj-" + Date.now();
+      let newProj;
+      if (duplicate) {
+        newProj = JSON.parse(JSON.stringify(getCurrentProject()));
+        newProj.id = newId;
+        newProj.title = name;
+      } else {
+        newProj = createDefaultProject(newId, name);
+      }
+      projects.push(newProj);
+      activeProjectId = newId;
+      saveState("Created new project");
+      renderAll();
+      closeModal();
+    }
+
+    function deleteCurrentProject() {
+      if (projects.length <= 1) return;
+      projects = projects.filter(p => p.id !== activeProjectId);
+      activeProjectId = projects[0].id;
+      saveState("Deleted project");
+      renderAll();
+    }
+
+    function toggleEditHints() {
+      const isActive = document.body.classList.toggle("edit-hints-active");
+      const btn = document.getElementById("btn-toggle-hints");
+      const dot = document.getElementById("hint-dot");
+      const label = document.getElementById("hint-label");
+
+      if (btn && dot && label) {
+        if (isActive) {
+          btn.className = "px-3 py-1.5 text-xs font-semibold rounded-lg border transition flex items-center gap-1.5 bg-amber-400/20 text-amber-300 border-amber-400/50";
+          dot.className = "w-2 h-2 rounded-full bg-amber-400";
+          label.textContent = "Edit Guides: ON";
+        } else {
+          btn.className = "px-3 py-1.5 text-xs font-semibold rounded-lg border transition flex items-center gap-1.5 bg-slate-800 text-slate-300 border-slate-600";
+          dot.className = "w-2 h-2 rounded-full bg-slate-400";
+          label.textContent = "Edit Guides: OFF";
+        }
+      }
+      showToast(isActive ? "Edit guides shown" : "Edit guides hidden");
+    }
+
+    function resetToDefault() {
+      const idx = projects.findIndex(p => p.id === activeProjectId);
+      if (idx !== -1) {
+        projects[idx] = createDefaultProject(activeProjectId, "TPT: Substation 115kV");
+        saveState("Reset slide to default TPT: Substation 115kV");
+        renderAll();
+      }
+    }
+    async function copyAsJPEG() {
+      const slide = document.getElementById("slide-canvas");
+      const proj = getCurrentProject();
+      document.body.classList.add("exporting-mode");
+      showToast("Rendering High-Res JPEG...");
+
+      try {
+        // Build a dedicated 2x (2560x1440) export canvas so text baselines, borders,
+        // and custom photo pan/zoom framing match the dashboard accurately without DOM capture drift
+        const scaleFactor = 2;
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = 1280 * scaleFactor;
+        outCanvas.height = 720 * scaleFactor;
+        const ctx = outCanvas.getContext("2d");
+        ctx.scale(scaleFactor, scaleFactor);
+
+        // Wait for all images in slide to finish decoding
+        const domImgs = Array.from(slide.querySelectorAll("img"));
+        await Promise.all(
+          domImgs.map(img =>
+            img.complete
+              ? Promise.resolve()
+              : new Promise(res => {
+                  img.onload = res;
+                  img.onerror = res;
+                })
+          )
+        );
+
+        // Base white background
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, 1280, 720);
+
+        // 1. Top Banner (#6A0D25, height 146px)
+        ctx.fillStyle = "#6A0D25";
+        ctx.fillRect(0, 0, 1280, 146);
+
+        // Project Title
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 31px 'Carlito', 'Calibri', 'Inter', sans-serif";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+        ctx.fillText(proj.title || "Untitled Project", 24, 30, 940);
+
+        // Objective Box (#F2ECE1) - Aligned with middle column right edge (24 + 825 = 849)
+        ctx.fillStyle = "#F2ECE1";
+        ctx.fillRect(24, 52, 825, 82);
+
+        ctx.fillStyle = "#000000";
+        ctx.font = "700 18px 'Carlito', 'Calibri', 'Inter', sans-serif";
+        ctx.fillText("Objective:", 38, 68);
+
+        ctx.font = "400 14.5px 'Carlito', 'Calibri', 'Inter', sans-serif";
+        const objLines = proj.objectives || [];
+        let objY = 82;
+        for (const line of objLines) {
+          if (objY + 18 > 132) break;
+          objY = drawWrappedBulletText(ctx, "•", line, 44, 62, objY, 775, 18.5, 132);
+        }
+
+        // Header Logo (Right side)
+        const logoImg = slide.querySelector("#render-logo-container img");
+        if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+          drawImageContained(ctx, logoImg, 996, 10, 260, 126);
+        } else {
+          await drawSvgElementToCanvas(ctx, slide.querySelector("#render-logo-container svg"), 996, 10, 260, 126);
+        }
+
+        // 2. Photo Collage Window (x: 24, y: 158, w: 468, h: 222)
+        drawBorderRect(ctx, 24, 158, 468, 222, "#E5E7EB", 1);
+        const rawPhotos = (proj.photos || []).map(normalizePhotoItem);
+        if (rawPhotos.length === 0) {
+          const defaultCollageSvg = slide.querySelector("#render-photo-collage svg");
+          if (defaultCollageSvg) {
+            await drawSvgElementToCanvas(ctx, defaultCollageSvg, 25, 159, 466, 220);
+          }
+        } else {
+          await drawPhotoCollageOnCanvas(ctx, rawPhotos, 25, 159, 466, 220);
+        }
+
+        // 3. Flowchart Window (x: 504, y: 158, w: 345, h: 222)
+        drawBorderRect(ctx, 504, 158, 345, 222, "#E5E7EB", 1);
+        const fcImg = slide.querySelector("#render-flowchart img");
+        if (fcImg && fcImg.complete && fcImg.naturalWidth > 0) {
+          drawImageContained(ctx, fcImg, 508, 162, 337, 214);
+        } else {
+          const fcSvg = slide.querySelector("#render-flowchart svg");
+          if (fcSvg) {
+            await drawSvgElementToCanvas(ctx, fcSvg, 508, 162, 337, 214);
+          }
+        }
+
+        // 4. Middle Row: Upcoming Major Activities & Issues (y: 390, h: 126)
+        drawCreamCardWithHeader(ctx, 24, 390, 406.5, 126, "Upcoming Major Activities", proj.upcoming || []);
+        drawCreamCardWithHeader(ctx, 442.5, 390, 406.5, 126, "Issues", proj.issues || []);
+
+        // 5. Bottom Left Row: Previous Tasks & Cost Chart (y: 526, h: 176)
+        drawCreamCardWithHeader(ctx, 24, 526, 406.5, 176, "Previous tasks", proj.previous || [], 12, 16.5);
+        drawCostChartOnCanvas(ctx, 442.5, 526, 406.5, 176, proj.cost || {});
+
+        // 6. Right Column: Stage Gate Progression (x: 865, y: 158, w: 391, h: 358) & Safety (y: 526, h: 176)
+        drawStageGatesOnCanvas(ctx, 865, 158, 391, 358, proj.stageGates || []);
+        drawSafetyOnCanvas(ctx, 865, 526, 391, 176, proj.safety || []);
+
+        const jpegDataUrl = outCanvas.toDataURL("image/jpeg", 0.95);
+        const cleanName = (proj.title || "Summary").replace(/[^a-z0-9_-]/gi, "_");
+
+        if (navigator.clipboard && window.ClipboardItem) {
+          try {
+            const pngBlob = await new Promise(resolve => outCanvas.toBlob(resolve, "image/png"));
+            await navigator.clipboard.write([
+              new ClipboardItem({ "image/png": pngBlob })
+            ]);
+            showToast("Copied slide image to Clipboard! (Ctrl+V to paste)");
+            return;
+          } catch (clipErr) {
+            console.warn("Clipboard write blocked by iframe/browser policy, downloading JPEG instead:", clipErr);
+          }
+        }
+
+        const link = document.createElement("a");
+        link.download = `${cleanName}_OnePageSummary.jpg`;
+        link.href = jpegDataUrl;
+        link.click();
+        showToast("JPEG Downloaded (Clipboard blocked by browser)");
+      } catch (err) {
+        console.error(err);
+        showToast("Copy failed. Try Print / Save as PDF.");
+      } finally {
+        document.body.classList.remove("exporting-mode");
+      }
+    }
+
+    function drawBorderRect(ctx, x, y, w, h, strokeColor, lineWidth = 1) {
+      ctx.save();
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = lineWidth;
+      ctx.strokeRect(x + lineWidth / 2, y + lineWidth / 2, w - lineWidth, h - lineWidth);
+      ctx.restore();
+    }
+
+    function drawImageContained(ctx, img, x, y, w, h) {
+      const iw = img.naturalWidth || img.width || 1;
+      const ih = img.naturalHeight || img.height || 1;
+      const ratio = Math.min(w / iw, h / ih);
+      const dw = iw * ratio;
+      const dh = ih * ratio;
+      const dx = x + (w - dw) / 2;
+      const dy = y + (h - dh) / 2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+
+    function drawFramedPhotoCover(ctx, img, item, x, y, w, h) {
+      const iw = img.naturalWidth || img.width || 1;
+      const ih = img.naturalHeight || img.height || 1;
+      const posX = Math.max(0, Math.min(100, item.posX ?? 50)) / 100;
+      const posY = Math.max(0, Math.min(100, item.posY ?? 50)) / 100;
+      const zoom = Math.max(1, (item.scale ?? 100) / 100);
+
+      // Base cover dimensions
+      const baseScale = Math.max(w / iw, h / ih);
+      const dw = iw * baseScale * zoom;
+      const dh = ih * baseScale * zoom;
+
+      // Match CSS object-position focal point inside destination box
+      const dx = x + (w - dw) * posX;
+      const dy = y + (h - dh) * posY;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.fillStyle = "#F1F5F9";
+      ctx.fillRect(x, y, w, h);
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.restore();
+    }
+
+    async function drawPhotoCollageOnCanvas(ctx, photos, x, y, w, h) {
+      const loadedImgs = await Promise.all(
+        photos.map(p => new Promise(res => {
+          const im = new Image();
+          im.onload = () => res(im);
+          im.onerror = () => res(null);
+          im.src = p.src;
+        }))
+      );
+
+      const gap = 4;
+      const count = photos.length;
+
+      const paintSlot = (idx, sx, sy, sw, sh) => {
+        const im = loadedImgs[idx];
+        if (im) {
+          drawFramedPhotoCover(ctx, im, photos[idx], sx, sy, sw, sh);
+        }
+      };
+
+      if (count === 1) {
+        paintSlot(0, x, y, w, h);
+      } else if (count === 2) {
+        const cw = (w - gap) / 2;
+        paintSlot(0, x, y, cw, h);
+        paintSlot(1, x + cw + gap, y, cw, h);
+      } else if (count === 3) {
+        const lw = (w * 2) / 3 - gap / 2;
+        const rw = w - lw - gap;
+        const rh = (h - gap) / 2;
+        paintSlot(0, x, y, lw, rh);
+        paintSlot(1, x, y + rh + gap, lw, rh);
+        paintSlot(2, x + lw + gap, y, rw, h);
+      } else if (count === 4) {
+        const cw = (w - gap) / 2;
+        const ch = (h - gap) / 2;
+        paintSlot(0, x, y, cw, ch);
+        paintSlot(1, x + cw + gap, y, cw, ch);
+        paintSlot(2, x, y + ch + gap, cw, ch);
+        paintSlot(3, x + cw + gap, y + ch + gap, cw, ch);
+      } else {
+        const lw = Math.round(w * 0.64) - gap / 2;
+        const rw = w - lw - gap;
+        const cw = (lw - gap) / 2;
+        const ch = (h - gap) / 2;
+        paintSlot(0, x, y, cw, ch);
+        paintSlot(1, x + cw + gap, y, cw, ch);
+        paintSlot(2, x, y + ch + gap, cw, ch);
+        paintSlot(3, x + cw + gap, y + ch + gap, cw, ch);
+
+        if (count === 5) {
+          paintSlot(4, x + lw + gap, y, rw, h);
+        } else {
+          const rHalf = (h - gap) / 2;
+          paintSlot(4, x + lw + gap, y, rw, rHalf);
+          paintSlot(5, x + lw + gap, y + rHalf + gap, rw, rHalf);
+        }
+      }
+    }
+
+    function drawCreamCardWithHeader(ctx, x, y, w, h, title, items, fontSize = 13, lineStep = 18) {
+      const headerH = 26;
+      ctx.fillStyle = "#F2ECE1";
+      ctx.fillRect(x, y, w, h);
+
+      ctx.fillStyle = "#6A0D25";
+      ctx.fillRect(x, y, w, headerH);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "700 15px 'Carlito', 'Calibri', 'Inter', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(title, x + w / 2, y + headerH / 2 + 0.5);
+
+      ctx.fillStyle = "#000000";
+      ctx.font = `400 ${fontSize}px 'Carlito', 'Calibri', 'Inter', sans-serif`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+
+      let curY = y + headerH + 7;
+      const maxY = y + h - 4;
+      for (const item of items) {
+        if (curY + lineStep > maxY) break;
+        curY = drawWrappedBulletText(ctx, "➤", item, x + 8, x + 23, curY, w - 31, lineStep, maxY);
+      }
+
+      drawBorderRect(ctx, x, y, w, h, "#000000", 1);
+    }
+
+    function drawWrappedBulletText(ctx, bulletChar, text, bulletX, textX, startY, maxWidth, lineHeight, maxY) {
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(bulletChar, bulletX, startY);
+
+      const words = String(text || "").split(/\s+/);
+      let currentLine = "";
+      let y = startY;
+
+      for (let i = 0; i < words.length; i++) {
+        const word = words[i];
+        if (!word) continue;
+        const candidate = currentLine ? `${currentLine} ${word}` : word;
+
+        if (ctx.measureText(candidate).width <= maxWidth) {
+          currentLine = candidate;
+        } else {
+          if (currentLine) {
+            ctx.fillText(currentLine, textX, y);
+            y += lineHeight;
+            if (y + lineHeight > maxY) {
+              ctx.restore();
+              return y;
+            }
+          }
+          // Break single unspaced long strings (e.g. Thai/continuous text) character-by-character
+          if (ctx.measureText(word).width > maxWidth) {
+            let chunk = "";
+            for (const ch of word) {
+              if (ctx.measureText(chunk + ch).width <= maxWidth) {
+                chunk += ch;
+              } else {
+                ctx.fillText(chunk, textX, y);
+                y += lineHeight;
+                if (y + lineHeight > maxY) {
+                  ctx.restore();
+                  return y;
+                }
+                chunk = ch;
+              }
+            }
+            currentLine = chunk;
+          } else {
+            currentLine = word;
+          }
+        }
+      }
+
+      if (currentLine && y + lineHeight <= maxY + 4) {
+        ctx.fillText(currentLine, textX, y);
+        y += lineHeight;
+      }
+
+      ctx.restore();
+      return y;
+    }
+
+    function drawCostChartOnCanvas(ctx, x, y, w, h, costData) {
+      const headerH = 26;
+      ctx.fillStyle = "#F2ECE1";
+      ctx.fillRect(x, y, w, h);
+
+      ctx.fillStyle = "#6A0D25";
+      ctx.fillRect(x, y, w, headerH);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "700 15px 'Carlito', 'Calibri', 'Inter', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Cost", x + w / 2, y + headerH / 2 + 0.5);
+
+      // Dark chart area
+      const px = x + 6;
+      const py = y + headerH + 5;
+      const pw = w - 12;
+      const ph = h - headerH - 10;
+      ctx.fillStyle = "#222222";
+      ctx.fillRect(px, py, pw, ph);
+
+      const budget = Number(costData.budget) || 0;
+      const months = costData.months || [];
+      const greenSum = months
+        .filter(m => m.status === "past")
+        .reduce((acc, m) => acc + (Number(m.amount) || 0), 0);
+      const pct = budget > 0 ? Math.round((greenSum / budget) * 100) : 0;
+
+      const maxVal = Math.max(budget, ...months.map(m => Number(m.amount) || 0), 1000);
+      const yMax = getNiceChartMax(maxVal);
+
+      const yAxisW = 50;
+      const xAxisH = 28;
+      const plotX = px + yAxisW;
+      const plotY = py + 14;
+      const plotW = pw - yAxisW - 4;
+      const plotH = ph - 14 - xAxisH;
+
+      // Y-Axis ticks & gridlines
+      ctx.font = "400 7.5px 'Carlito', 'Calibri', 'Inter', sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      [0, 1, 2, 3].forEach(i => {
+        const ty = plotY + plotH - (i / 3) * plotH;
+        const lbl = i === 0 ? "-" : formatNumber((yMax * i) / 3);
+        ctx.fillStyle = "#D1D5DB";
+        ctx.fillText(lbl, plotX - 4, ty);
+
+        ctx.strokeStyle = "rgba(156, 163, 175, 0.35)";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(plotX, ty);
+        ctx.lineTo(plotX + plotW, ty);
+        ctx.stroke();
+      });
+
+      const bars = [
+        { label: "Budget", amount: budget, status: "budget", displayVal: formatNumber(budget) },
+        ...months.map(m => ({
+          label: m.label,
+          amount: Number(m.amount) || 0,
+          status: m.status,
+          displayVal: Number(m.amount) === 0 ? "-" : formatNumber(Number(m.amount))
+        }))
+      ];
+
+      const colW = plotW / Math.max(1, bars.length);
+      bars.forEach((b, i) => {
+        const bx = plotX + i * colW;
+        const barW = colW * 0.68;
+        const barX = bx + (colW - barW) / 2;
+        const ratio = yMax > 0 ? Math.min(1, Math.max(0, b.amount / yMax)) : 0;
+        const barH = b.amount > 0 ? Math.max(2, ratio * plotH) : 0;
+        const barY = plotY + plotH - barH;
+
+        ctx.fillStyle = b.status === "future" ? "#FF1E1E" : "#00B050";
+        if (barH > 0) {
+          ctx.fillRect(barX, barY, barW, barH);
+        }
+
+        // Vertical value label
+        ctx.save();
+        ctx.translate(bx + colW / 2, plotY + plotH - Math.max(barH, 10) - 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "600 7px 'Carlito', 'Calibri', 'Inter', sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(b.displayVal, 0, 0, plotH - 8);
+        ctx.restore();
+
+        // X-Axis Full-Word 90-Degree Label
+        ctx.save();
+        ctx.translate(bx + colW / 2, plotY + plotH + xAxisH - 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = "#E5E7EB";
+        ctx.font = "400 7.5px 'Carlito', 'Calibri', 'Inter', sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(b.label || ""), 0, 0);
+        ctx.restore();
+      });
+
+      // Floating Yellow % Badge
+      const badgeW = 36;
+      const badgeH = 16;
+      const badgeX = px + pw / 2 - badgeW / 2;
+      const badgeY = py + 2;
+      ctx.fillStyle = "#FFFF00";
+      ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+      ctx.strokeStyle = "#EAB308";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+
+      ctx.fillStyle = "#D00000";
+      ctx.font = "800 10.5px 'Carlito', 'Calibri', 'Inter', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${pct}%`, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+
+      drawBorderRect(ctx, x, y, w, h, "#000000", 1);
+    }
+
+    function drawStageGatesOnCanvas(ctx, x, y, w, h, stageGates) {
+      const titleH = 25;
+      const colHdrH = 22;
+
+      ctx.fillStyle = "#6A0D25";
+      ctx.fillRect(x, y, w, titleH + colHdrH);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "700 14.5px 'Carlito', 'Calibri', 'Inter', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Stage gate Progression", x + w / 2, y + titleH / 2 + 0.5);
+
+      const cols = [
+        { label: "Stage gate", w: 112 },
+        { label: "Plan", w: 136 },
+        { label: "Progress", w: 66 },
+        { label: "Actual status", w: w - 112 - 136 - 66 }
+      ];
+
+      let cx = x;
+      ctx.font = "700 13px 'Carlito', 'Calibri', 'Inter', sans-serif";
+      cols.forEach((c, i) => {
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(c.label, cx + c.w / 2, y + titleH + colHdrH / 2 + 0.5, c.w - 6);
+        if (i < cols.length - 1) {
+          ctx.strokeStyle = "rgba(255,255,255,0.45)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx + c.w, y + titleH);
+          ctx.lineTo(cx + c.w, y + titleH + colHdrH);
+          ctx.stroke();
+        }
+        cx += c.w;
+      });
+
+      const bodyY = y + titleH + colHdrH;
+      const bodyH = h - titleH - colHdrH;
+      const rows = stageGates || [];
+      const rowH = bodyH / Math.max(1, rows.length);
+
+      rows.forEach((row, idx) => {
+        const ry = bodyY + idx * rowH;
+        ctx.fillStyle = idx % 2 === 0 ? "#F2ECE1" : "#EAE2D3";
+        ctx.fillRect(x, ry, w, rowH);
+
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, ry);
+        ctx.lineTo(x + w, ry);
+        ctx.stroke();
+
+        const prog = Math.max(0, Math.min(100, Number(row.progress) || 0));
+        let rx = x;
+
+        // Stage name
+        ctx.fillStyle = "#000000";
+        ctx.font = "400 12.5px 'Carlito', 'Calibri', 'Inter', sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(row.name, rx + 8, ry + rowH / 2 + 0.5, cols[0].w - 12);
+        rx += cols[0].w;
+
+        // Plan
+        ctx.textAlign = "center";
+        ctx.fillText(row.plan, rx + cols[1].w / 2, ry + rowH / 2 + 0.5, cols[1].w - 8);
+        rx += cols[1].w;
+
+        // Progress %
+        ctx.font = "500 12.5px 'Carlito', 'Calibri', 'Inter', sans-serif";
+        ctx.fillText(`${prog}%`, rx + cols[2].w / 2, ry + rowH / 2 + 0.5, cols[2].w - 6);
+        rx += cols[2].w;
+
+        // Actual status: Green circle if >= 100%, Upward arrow if > 0%, blank if 0%
+        const statusCenterX = rx + cols[3].w / 2;
+        const statusCenterY = ry + rowH / 2;
+        if (prog >= 100) {
+          ctx.fillStyle = "#00B050";
+          ctx.beginPath();
+          ctx.arc(statusCenterX, statusCenterY, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (prog > 0) {
+          ctx.strokeStyle = "#00B050";
+          ctx.fillStyle = "#00B050";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(statusCenterX, statusCenterY + 6);
+          ctx.lineTo(statusCenterX, statusCenterY - 5);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(statusCenterX - 4.5, statusCenterY - 1);
+          ctx.lineTo(statusCenterX, statusCenterY - 6.5);
+          ctx.lineTo(statusCenterX + 4.5, statusCenterY - 1);
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+    }
+
+    function drawSafetyOnCanvas(ctx, x, y, w, h, safetyItems) {
+      const headerH = 26;
+      ctx.fillStyle = "#F2ECE1";
+      ctx.fillRect(x, y, w, h);
+
+      ctx.fillStyle = "#6A0D25";
+      ctx.fillRect(x, y, w, headerH);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "700 15px 'Carlito', 'Calibri', 'Inter', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Safety", x + w / 2, y + headerH / 2 + 0.5);
+
+      const items = safetyItems || [];
+      const rowY0 = y + headerH;
+      const rowH = (h - headerH) / Math.max(1, items.length);
+      const midX = x + w / 2;
+
+      items.forEach((item, idx) => {
+        const ry = rowY0 + idx * rowH;
+        if (idx > 0) {
+          ctx.strokeStyle = "#000000";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, ry);
+          ctx.lineTo(x + w, ry);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(midX, ry);
+        ctx.lineTo(midX, ry + rowH);
+        ctx.stroke();
+
+        ctx.fillStyle = "#000000";
+        ctx.font = "400 13.5px 'Carlito', 'Calibri', 'Inter', sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.label, x + 12, ry + rowH / 2 + 0.5, midX - x - 18);
+
+        ctx.textAlign = "center";
+        ctx.fillText(String(item.value), midX + w / 4, ry + rowH / 2 + 0.5, w / 2 - 12);
+      });
+
+      drawBorderRect(ctx, x, y, w, h, "#000000", 1);
+    }
+
+    async function drawSvgElementToCanvas(ctx, svgEl, x, y, w, h) {
+      if (!svgEl) return;
+      try {
+        const clone = svgEl.cloneNode(true);
+        if (!clone.getAttribute("xmlns")) {
+          clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        }
+        const serialized = new XMLSerializer().serializeToString(clone);
+        const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        await new Promise(resolve => {
+          const img = new Image();
+          img.onload = () => {
+            drawImageContained(ctx, img, x, y, w, h);
+            URL.revokeObjectURL(url);
+            resolve();
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve();
+          };
+          img.src = url;
+        });
+      } catch (e) {
+        console.warn("SVG canvas render skipped:", e);
+      }
+    }
+
+    function exportJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(projects, null, 2));
+      const a = document.createElement("a");
+      a.href = dataStr;
+      a.download = `OnePageSummary_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast("JSON Backup Downloaded");
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported) && imported.length > 0) {
+            projects = imported;
+            activeProjectId = projects[0].id;
+            saveState("Restored projects from JSON");
+            renderAll();
+          } else {
+            showToast("Invalid JSON backup format");
+          }
+        } catch (err) {
+          showToast("Could not parse JSON file");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Image Compressor helper so localStorage stays fast and lightweight
+    function compressImageFile(file, maxDim, quality, callback) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function formatNumber(num) {
+      if (num === null || num === undefined || isNaN(num)) return "0";
+      const hasDecimals = Math.abs(num % 1) > 0.001;
+      return Number(num).toLocaleString("en-US", {
+        minimumFractionDigits: hasDecimals ? 2 : 0,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    /*************************************************************************
+     * 6. BUILT-IN HIGH-FIDELITY VECTOR GRAPHICS (Slide 1 Default Visuals)
+     *************************************************************************/
+    function getDefaultTysonLogoSVG() {
+      return `
+        <svg viewBox="0 0 420 190" class="w-full h-full overflow-visible">
+          <defs>
+            <!-- Outer Oval Ring -->
+            <ellipse id="tyson-outer-oval-dyn" cx="204" cy="95" rx="176" ry="88" />
+            <!-- Scalloped Inner Red Cloud Shape -->
+            <path id="tyson-scallop-inner-dyn" d="
+              M 204,22
+              C 214,22 220,26 229,26 C 238,26 244,30 253,31 C 262,32 268,36 277,38
+              C 286,40 291,45 299,48 C 307,51 311,57 318,61 C 325,65 328,71 332,76
+              C 336,81 337,88 337,95 C 337,102 336,109 332,114 C 328,119 325,125 318,129
+              C 311,133 307,139 299,142 C 291,145 286,150 277,152 C 268,154 262,158 253,159
+              C 244,160 238,164 229,164 C 220,164 214,168 204,168 C 194,168 188,164 179,164
+              C 170,164 164,160 155,159 C 146,158 140,154 131,152 C 122,150 117,145 109,142
+              C 101,139 97,133 90,129 C 83,125 80,119 76,114 C 72,109 71,102 71,95
+              C 71,88 72,81 76,76 C 80,71 83,65 90,61 C 97,57 101,51 109,48
+              C 117,45 122,40 131,38 C 140,36 146,32 155,31 C 164,30 170,26 179,26
+              C 188,26 194,22 204,22 Z" />
+          </defs>
+          <!-- Solid Red Outer Oval -->
+          <use href="#tyson-outer-oval-dyn" fill="#E31837" />
+          <!-- Golden Yellow Oval Band -->
+          <ellipse cx="204" cy="95" rx="167" ry="79" fill="#FFD644" />
+          <!-- Scalloped Red Inner Field -->
+          <use href="#tyson-scallop-inner-dyn" fill="#E31837" stroke="#E31837" stroke-width="5" stroke-linejoin="round" />
+          <!-- Bold Red Stroke Behind Wordmark Extending Across Oval -->
+          <text x="204" y="114" text-anchor="middle" fill="#E31837" stroke="#E31837" stroke-width="14" stroke-linejoin="round" font-family="'Playfair Display', Georgia, 'Times New Roman', serif" font-weight="900" font-size="64" letter-spacing="-1.2">Tyson Foods</text>
+          <!-- Crisp White Serif Wordmark -->
+          <text x="204" y="114" text-anchor="middle" fill="#FFFFFF" font-family="'Playfair Display', Georgia, 'Times New Roman', serif" font-weight="900" font-size="64" letter-spacing="-1.2">Tyson Foods</text>
+          <!-- TM Mark -->
+          <text x="392" y="84" fill="#E31837" font-family="Arial, sans-serif" font-size="12" font-weight="bold">TM</text>
+        </svg>`;
+    }
+
+    function getDefaultSubstationCollageSVG() {
+      return `
+        <div class="w-full h-full flex gap-1 bg-white">
+          <!-- Left 2x2 Grid of Substation Site Photos -->
+          <div class="grid grid-cols-2 grid-rows-2 gap-1 h-full" style="width: 64%;">
+            <!-- Top-Left: Bucket truck working on high-voltage substation -->
+            <svg viewBox="0 0 160 110" class="w-full h-full object-cover bg-sky-200">
+              <rect width="160" height="110" fill="#7CC4F8" />
+              <rect y="78" width="160" height="32" fill="#9CA3AF" />
+              <line x1="25" y1="20" x2="25" y2="85" stroke="#475569" stroke-width="3" />
+              <line x1="95" y1="15" x2="95" y2="85" stroke="#475569" stroke-width="3" />
+              <line x1="15" y1="30" x2="135" y2="30" stroke="#334155" stroke-width="2" />
+              <!-- Red/Orange Boom Truck -->
+              <rect x="65" y="64" width="44" height="16" rx="2" fill="#DC2626" />
+              <rect x="96" y="56" width="13" height="10" fill="#EF4444" />
+              <circle cx="74" cy="81" r="6" fill="#1E293B" />
+              <circle cx="99" cy="81" r="6" fill="#1E293B" />
+              <line x1="82" y1="64" x2="42" y2="24" stroke="#EA580C" stroke-width="4" stroke-linecap="round" />
+              <rect x="34" y="18" width="14" height="10" fill="#F97316" stroke="#7C2D12" stroke-width="1.5" />
+              <circle cx="41" cy="14" r="3" fill="#FDE047" />
+            </svg>
+
+            <!-- Top-Right: Aerial line maintenance -->
+            <svg viewBox="0 0 160 110" class="w-full h-full object-cover bg-sky-200">
+              <rect width="160" height="110" fill="#87CEFA" />
+              <rect x="20" y="12" width="10" height="98" fill="#64748B" />
+              <line x1="8" y1="26" x2="55" y2="26" stroke="#475569" stroke-width="3" />
+              <line x1="12" y1="42" x2="50" y2="42" stroke="#475569" stroke-width="2.5" />
+              <line x1="15" y1="78" x2="150" y2="22" stroke="#F97316" stroke-width="4.5" stroke-linecap="round" />
+              <rect x="115" y="14" width="16" height="11" fill="#FB923C" stroke="#7C2D12" stroke-width="1.5" />
+              <line x1="0" y1="52" x2="160" y2="38" stroke="#1E293B" stroke-width="1.2" />
+              <line x1="0" y1="64" x2="160" y2="50" stroke="#1E293B" stroke-width="1.2" />
+            </svg>
+
+            <!-- Bottom-Left: Utility pole & crossarm -->
+            <svg viewBox="0 0 160 110" class="w-full h-full object-cover bg-sky-100">
+              <rect width="160" height="110" fill="#BAE6FD" />
+              <rect x="74" y="10" width="12" height="100" fill="#94A3B8" />
+              <rect x="32" y="28" width="96" height="7" fill="#CBD5E1" stroke="#64748B" stroke-width="1" />
+              <rect x="44" y="46" width="72" height="6" fill="#CBD5E1" stroke="#64748B" stroke-width="1" />
+              <circle cx="42" cy="24" r="3.5" fill="#0284C7" />
+              <circle cx="80" cy="24" r="3.5" fill="#0284C7" />
+              <circle cx="118" cy="24" r="3.5" fill="#0284C7" />
+              <line x1="0" y1="24" x2="160" y2="24" stroke="#1E293B" stroke-width="1.2" />
+              <line x1="0" y1="46" x2="160" y2="46" stroke="#1E293B" stroke-width="1.2" />
+              <rect y="92" width="160" height="18" fill="#D6D3D1" />
+            </svg>
+
+            <!-- Bottom-Right: Multi-circuit overhead lines -->
+            <svg viewBox="0 0 160 110" class="w-full h-full object-cover bg-sky-200">
+              <rect width="160" height="110" fill="#93C5FD" />
+              <rect x="68" y="8" width="11" height="102" fill="#64748B" />
+              <rect x="35" y="24" width="78" height="6" fill="#CBD5E1" />
+              <rect x="42" y="40" width="64" height="5" fill="#CBD5E1" />
+              <path d="M0,22 Q40,32 80,24 T160,28" fill="none" stroke="#1E293B" stroke-width="1.3" />
+              <path d="M0,38 Q45,48 85,40 T160,44" fill="none" stroke="#1E293B" stroke-width="1.3" />
+              <path d="M0,56 Q50,66 90,58 T160,62" fill="none" stroke="#1E293B" stroke-width="1.3" />
+            </svg>
+          </div>
+
+          <!-- Right Vertical Photo: Padlock & High-Voltage Warning Sign -->
+          <div class="flex-1 h-full overflow-hidden">
+            <svg viewBox="0 0 150 220" class="w-full h-full object-cover bg-stone-200">
+              <rect width="150" height="220" fill="#D6D3D1" />
+              <rect x="66" y="0" width="18" height="115" fill="#A8A29E" />
+              <rect x="52" y="72" width="46" height="36" rx="3" fill="#CBD5E1" stroke="#64748B" stroke-width="2" />
+              <!-- Red Lockout Tag & Padlock -->
+              <rect x="64" y="86" width="16" height="14" rx="2" fill="#DC2626" />
+              <path d="M68,86 V80 A4,4 0 0,1 76,80 V86" fill="none" stroke="#475569" stroke-width="2.5" />
+              <!-- Warning Sign -->
+              <polygon points="24,126 128,120 136,204 18,208" fill="#F8FAFC" stroke="#475569" stroke-width="2" />
+              <circle cx="56" cy="146" r="10" fill="none" stroke="#DC2626" stroke-width="3" />
+              <line x1="49" y1="139" x2="63" y2="153" stroke="#DC2626" stroke-width="3" />
+              <polygon points="94,134 108,156 80,156" fill="#FACC15" stroke="#1E293B" stroke-width="2" />
+              <text x="94" y="153" text-anchor="middle" font-size="12" font-weight="bold" fill="#000">!</text>
+              <text x="76" y="172" text-anchor="middle" font-size="11" font-weight="bold" fill="#DC2626">ห้ามสับไฟ</text>
+              <text x="76" y="185" text-anchor="middle" font-size="7.5" font-weight="bold" fill="#1E293B">DO NOT OPERATE</text>
+            </svg>
+          </div>
+        </div>`;
+    }
+
+    function getDefaultFlowchartSVG() {
+      return `
+        <svg viewBox="0 0 340 240" class="w-full h-full">
+          <defs>
+            <marker id="fc-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#374151" />
+            </marker>
+          </defs>
+          <!-- Top Start Pill -->
+          <rect x="135" y="4" width="66" height="16" rx="8" fill="#FFFFFF" stroke="#374151" stroke-width="1.2" />
+          <text x="168" y="14.5" text-anchor="middle" font-size="6" font-weight="bold" fill="#111827">Power Outage</text>
+
+          <line x1="168" y1="20" x2="168" y2="28" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+
+          <!-- Decision 1 Diamond -->
+          <polygon points="168,28 206,46 168,64 130,46" fill="#FFFFFF" stroke="#374151" stroke-width="1.2" />
+          <text x="168" y="44" text-anchor="middle" font-size="5.2" fill="#111827">Check Electrical System</text>
+          <text x="168" y="51" text-anchor="middle" font-size="5.2" fill="#111827">Status &amp; Isolate Fault</text>
+
+          <!-- Yes branch left -->
+          <line x1="130" y1="46" x2="62" y2="46" stroke="#374151" stroke-width="1.1" />
+          <text x="115" y="43" font-size="5.5" fill="#111827">Yes</text>
+          <line x1="62" y1="46" x2="62" y2="56" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+          <rect x="20" y="57" width="76" height="22" fill="#FFFFFF" stroke="#374151" stroke-width="1.1" />
+          <text x="58" y="66" text-anchor="middle" font-size="5.2" fill="#111827">Coordinate w/ PEA</text>
+          <text x="58" y="73" text-anchor="middle" font-size="5.2" fill="#111827">Substation &amp; Confirm</text>
+
+          <!-- No branch right -->
+          <line x1="206" y1="46" x2="255" y2="46" stroke="#374151" stroke-width="1.1" />
+          <text x="220" y="43" font-size="5.5" fill="#111827">No</text>
+          <line x1="255" y1="46" x2="255" y2="56" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+
+          <!-- Decision 2 Diamond -->
+          <polygon points="255,56 290,71 255,86 220,71" fill="#FFFFFF" stroke="#374151" stroke-width="1.2" />
+          <text x="255" y="70" text-anchor="middle" font-size="5.2" fill="#111827">Critical Load?</text>
+
+          <!-- Center Step Box -->
+          <line x1="168" y1="64" x2="168" y2="92" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+          <rect x="126" y="93" width="84" height="22" fill="#FFFFFF" stroke="#374151" stroke-width="1.1" />
+          <text x="168" y="102" text-anchor="middle" font-size="5.2" fill="#111827">Switch Backup Feeder</text>
+          <text x="168" y="109" text-anchor="middle" font-size="5.2" fill="#111827">/ Bus Transfer</text>
+
+          <!-- Right Action Box -->
+          <line x1="290" y1="71" x2="304" y2="71" stroke="#374151" stroke-width="1.1" />
+          <line x1="304" y1="71" x2="304" y2="93" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+          <rect x="268" y="94" width="66" height="22" fill="#FFFFFF" stroke="#374151" stroke-width="1.1" />
+          <text x="301" y="103" text-anchor="middle" font-size="5.2" fill="#111827">Emergency Gen</text>
+          <text x="301" y="110" text-anchor="middle" font-size="5.2" fill="#111827">Standby Check</text>
+
+          <!-- Lower Process Steps -->
+          <line x1="168" y1="115" x2="168" y2="128" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+          <rect x="126" y="129" width="84" height="20" fill="#FFFFFF" stroke="#374151" stroke-width="1.1" />
+          <text x="168" y="141" text-anchor="middle" font-size="5.4" fill="#111827">Inspect Transformer &amp; Relay</text>
+
+          <line x1="168" y1="149" x2="168" y2="162" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+          <rect x="126" y="163" width="84" height="20" fill="#FFFFFF" stroke="#374151" stroke-width="1.1" />
+          <text x="168" y="175" text-anchor="middle" font-size="5.4" fill="#111827">Restore Normal Supply</text>
+
+          <line x1="168" y1="183" x2="168" y2="196" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+          <rect x="126" y="197" width="84" height="18" fill="#FFFFFF" stroke="#374151" stroke-width="1.1" />
+          <text x="168" y="208" text-anchor="middle" font-size="5.4" fill="#111827">Log Incident &amp; Report</text>
+
+          <line x1="168" y1="215" x2="168" y2="222" stroke="#374151" stroke-width="1.1" marker-end="url(#fc-arrow)" />
+          <rect x="142" y="222" width="52" height="14" rx="7" fill="#FFFFFF" stroke="#374151" stroke-width="1.2" />
+          <text x="168" y="231" text-anchor="middle" font-size="6" font-weight="bold" fill="#111827">Finished</text>
+        </svg>`;
+    }
+
+    // Initialize Application
+    window.addEventListener("DOMContentLoaded", () => {
+      try {
+        loadState();
+        renderAll();
+      } catch (err) {
+        console.error("Dashboard initialization error:", err);
+        projects = [createDefaultProject()];
+        activeProjectId = projects[0].id;
+        renderAll();
+      }
+    });
+  </script>
+</body>
+</html>
